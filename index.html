@@ -113,6 +113,10 @@
   .hint b{color:#4b3e10;}
   footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px;}
   .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  details.card summary{outline:none;}
+  details.card summary::-webkit-details-marker{display:none}
+  details.card summary::before{content:'▸';display:inline-block;margin-left:8px;color:var(--muted);transition:transform .15s;}
+  details.card[open] summary::before{transform:rotate(90deg);}
   .tabBtn{
     flex:1;padding:12px;border-radius:10px;border:1px solid var(--border);
     background:#fff;font-weight:700;font-size:14px;cursor:pointer;color:var(--muted);
@@ -149,8 +153,9 @@
   </header>
 
   <div id="panelToSheet">
-    <div class="card" id="firebaseCard">
-      <h2>🔥 الحفظ من أي جهاز (Firebase — اختياري لكن مهم)</h2>
+    <details class="card" id="firebaseCard">
+      <summary style="cursor:pointer;list-style:none;"><h2 style="display:inline;">🔥 الحفظ من أي جهاز (Firebase — اختياري لكن مهم)</h2></summary>
+      <div style="margin-top:14px;">
       <div id="firebaseStatus" style="font-size:13px;margin-bottom:10px;padding:9px 12px;border-radius:8px;background:#fdeceb;color:#c0392b;">
         غير متصل — البيانات دلوقتي بتتحفظ جوه Claude بس، ومش هتظهر لو فتحتي الأداة من متصفح تاني أو جهاز تاني.
       </div>
@@ -166,7 +171,8 @@
       </details>
       <textarea id="firebaseConfigInput" placeholder='الصقي هنا الجزء اللي جوه firebaseConfig = { ... } من صفحة Firebase' style="min-height:90px;font-size:12.5px;font-family:monospace;"></textarea>
       <button class="primary" id="saveFirebaseBtn" style="margin-top:10px;">حفظ والاتصال</button>
-    </div>
+      </div>
+    </details>
 
     <div class="card" id="authCard" style="display:none;">
       <h2>👤 تسجيل الدخول</h2>
@@ -205,8 +211,9 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2>📅 التقويم</h2>
+    <details class="card" open>
+      <summary style="cursor:pointer;list-style:none;"><h2 style="display:inline;">📅 التقويم</h2></summary>
+      <div style="margin-top:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <button id="calPrevBtn" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;">‹</button>
         <div id="calMonthLabel" style="font-weight:700;font-size:14px;"></div>
@@ -217,7 +224,8 @@
         <span>🟢 فيها تقرير</span>
         <span>⚪ فاضية</span>
       </div>
-    </div>
+      </div>
+    </details>
 
     <div class="card" id="viewerReportCard" style="display:none;">
       <h2 id="viewerReportTitle">التقرير</h2>
@@ -313,6 +321,7 @@
             <option value="دخول انتظار">دخول انتظار</option>
             <option value="خروج نهائي">خروج نهائي</option>
             <option value="عودة عمل">عودة عمل</option>
+            <option value="تم الإصلاح">تم الإصلاح</option>
           </select>
           <input type="text" id="noteExtra" placeholder="ملاحظة (اختياري)" style="flex:2;min-width:140px;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
         </div>
@@ -352,6 +361,16 @@
 
     <div class="card" id="downloadCard2" style="display:none;">
       <button class="primary" id="downloadXlsxBtn2">⬇️ تحميل الشيت المنسّق (بالألوان)</button>
+
+      <button id="compareShiftBtn" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--border);background:#fff;color:var(--navy);font-weight:700;font-size:13.5px;cursor:pointer;margin-top:10px;">🔍 مقارنة مع الوردية السابقة</button>
+      <div id="compareResultBox" style="display:none;margin-top:12px;"></div>
+
+      <div style="display:flex;gap:10px;margin-top:10px;">
+        <button id="exportLoadersBtn" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);background:#fff;color:var(--navy);font-weight:700;font-size:13px;cursor:pointer;">📋 نص توزيعة اللوادر</button>
+        <button id="exportExcavatorsBtn" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);background:#fff;color:var(--navy);font-weight:700;font-size:13px;cursor:pointer;">📋 نص توزيعة الحفارات</button>
+      </div>
+      <textarea id="typeExportOutput" readonly style="display:none;margin-top:10px;min-height:200px;font-family:monospace;font-size:12.5px;"></textarea>
+      <button id="copyTypeExportBtn" style="display:none;width:100%;padding:9px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--muted);cursor:pointer;font-size:12.5px;margin-top:8px;">📋 نسخ النص</button>
     </div>
 
     <div class="card" id="locationCheckCard">
@@ -450,7 +469,14 @@ function parseMessageToRows(text){
         notes = (dparts[0]||'').trim().replace(/تعتيق/g, 'تخزين');
         detail = dparts.slice(1).join('|').trim();
       } else {
-        notes = head0;
+        const KNOWN_MATERIALS = ['كلنكر','فحم','سلاج','حديد','سكراب','بضاعة معبأة'];
+        const m = head0.match(/^(تخزين|صرف)\s+(.+)$/);
+        if(m && KNOWN_MATERIALS.includes(m[2].trim())){
+          notes = m[1].trim();
+          material = m[2].trim();
+        } else {
+          notes = head0;
+        }
         location = hparts.slice(1).join('|').trim();
       }
       // normalize equipment-type words (plural -> singular) so carry-forward works
@@ -541,13 +567,15 @@ renderPinnedList();
 // ---------- Manual defect / notes list ----------
 let manualNotes = [];
 const DOWN_STATUSES = ['عطل', 'خروج نهائي'];
-const BACK_TO_WORK_STATUSES = ['دخول عمل', 'عودة عمل'];
+const BACK_TO_WORK_STATUSES = ['دخول عمل', 'عودة عمل', 'تم الإصلاح'];
 function noteColor(status){
   if(DOWN_STATUSES.includes(status)) return '#ff8a8a';
   if(BACK_TO_WORK_STATUSES.includes(status)) return '#7fe0a8';
   if(status==='دخول انتظار') return '#f0c14b';
   return '#cbd5e1'; // free-text / other
 }
+let editingNoteIndex = null;
+
 function renderNotesList(){
   const el = document.getElementById('notesList');
   if(manualNotes.length===0){ el.innerHTML=''; return; }
@@ -556,17 +584,76 @@ function renderNotesList(){
     const text = n.freeText ? n.extra : `${n.type} ${n.code} ${n.status}${n.extra ? ' — '+n.extra : ''}`;
     return `<div style="display:flex;justify-content:space-between;align-items:center;background:#241a2e;border-radius:8px;padding:9px 12px;margin-bottom:6px;">
       <span style="color:${color};font-size:13px;font-weight:600;">${text}</span>
-      <button data-idx="${idx}" class="removeNoteBtn" style="padding:5px 10px;border:none;border-radius:6px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:12px;">حذف</button>
+      <span style="display:flex;gap:6px;">
+        <button data-idx="${idx}" class="editNoteBtn" style="padding:5px 10px;border:none;border-radius:6px;background:#eef2f8;color:var(--navy);cursor:pointer;font-size:12px;">تعديل</button>
+        <button data-idx="${idx}" class="removeNoteBtn" style="padding:5px 10px;border:none;border-radius:6px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:12px;">حذف</button>
+      </span>
     </div>`;
   }).join('');
   el.querySelectorAll('.removeNoteBtn').forEach(btn=>{
     btn.addEventListener('click', e=>{
-      manualNotes.splice(+e.target.dataset.idx, 1);
+      const idx = +e.target.dataset.idx;
+      manualNotes.splice(idx, 1);
+      if(editingNoteIndex === idx) cancelNoteEdit();
       renderNotesList();
       saveShiftState();
       if(parsedRows.length) runEquipmentCheck();
     });
   });
+  el.querySelectorAll('.editNoteBtn').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      startNoteEdit(+e.target.dataset.idx);
+    });
+  });
+}
+
+function startNoteEdit(idx){
+  const n = manualNotes[idx];
+  editingNoteIndex = idx;
+  if(n.freeText){
+    document.getElementById('noteFreeTextToggle').checked = true;
+    document.getElementById('noteStructuredFields').style.display = 'none';
+    document.getElementById('noteFreeTextField').style.display = 'block';
+    document.getElementById('noteFreeText').value = n.extra;
+  } else {
+    document.getElementById('noteFreeTextToggle').checked = false;
+    document.getElementById('noteStructuredFields').style.display = 'block';
+    document.getElementById('noteFreeTextField').style.display = 'none';
+    document.getElementById('noteType').value = n.type;
+    refreshNoteCodeField();
+    const codeSelect = document.getElementById('noteCodeSelect');
+    const codeFree = document.getElementById('noteCodeFree');
+    if(codeSelect.style.display !== 'none') codeSelect.value = n.code;
+    else codeFree.value = n.code;
+    document.getElementById('noteStatus').value = n.status;
+    document.getElementById('noteExtra').value = n.extra;
+  }
+  const btn = document.getElementById('addNoteBtn');
+  btn.textContent = '✓ تحديث الملاحظة';
+  btn.style.background = '#1e8e5a';
+  if(!document.getElementById('cancelEditBtn')){
+    const cancelBtn = document.createElement('button');
+    cancelBtn.id = 'cancelEditBtn';
+    cancelBtn.textContent = 'إلغاء التعديل';
+    cancelBtn.style.cssText = 'width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--muted);cursor:pointer;font-size:12.5px;margin-top:6px;';
+    cancelBtn.addEventListener('click', cancelNoteEdit);
+    btn.parentNode.insertBefore(cancelBtn, btn.nextSibling);
+  }
+}
+
+function cancelNoteEdit(){
+  editingNoteIndex = null;
+  const btn = document.getElementById('addNoteBtn');
+  btn.textContent = '+ إضافة ملاحظة';
+  btn.style.background = '';
+  const cancelBtn = document.getElementById('cancelEditBtn');
+  if(cancelBtn) cancelBtn.remove();
+  document.getElementById('noteFreeTextToggle').checked = false;
+  document.getElementById('noteStructuredFields').style.display = 'block';
+  document.getElementById('noteFreeTextField').style.display = 'none';
+  document.getElementById('noteFreeText').value = '';
+  document.getElementById('noteCodeFree').value = '';
+  document.getElementById('noteExtra').value = '';
 }
 
 // Code field switches between a dropdown (fed by the master lists) for لودر/حفار,
@@ -599,10 +686,11 @@ document.getElementById('noteFreeTextToggle').addEventListener('change', (e)=>{
 });
 
 document.getElementById('addNoteBtn').addEventListener('click', ()=>{
+  let newNote;
   if(document.getElementById('noteFreeTextToggle').checked){
     const text = document.getElementById('noteFreeText').value.trim();
     if(!text){ alert('اكتبي الملاحظة الأول.'); return; }
-    manualNotes.push({freeText:true, status:'ملاحظة', type:'', code:'', extra:text});
+    newNote = {freeText:true, status:'ملاحظة', type:'', code:'', extra:text};
     document.getElementById('noteFreeText').value = '';
   } else {
     const status = document.getElementById('noteStatus').value;
@@ -612,9 +700,15 @@ document.getElementById('addNoteBtn').addEventListener('click', ()=>{
     const code = (codeSelect.style.display !== 'none' ? codeSelect.value : codeFree.value).trim();
     const extra = document.getElementById('noteExtra').value.trim();
     if(!code){ alert('اختاري أو اكتبي كود/اسم المعدة الأول.'); return; }
-    manualNotes.push({status, type, code, extra});
+    newNote = {status, type, code, extra};
     codeFree.value = '';
     document.getElementById('noteExtra').value = '';
+  }
+  if(editingNoteIndex !== null){
+    manualNotes[editingNoteIndex] = newNote;
+    cancelNoteEdit();
+  } else {
+    manualNotes.push(newNote);
   }
   renderNotesList();
   saveShiftState();
@@ -1094,6 +1188,124 @@ document.getElementById('carryForwardBtn').addEventListener('click', async ()=>{
   }catch(e){
     alert('حصل خطأ أثناء الترحيل: ' + e.message);
   }
+});
+
+// ---------- Compare with previous shift (button-triggered only, per your request) ----------
+function prevShiftOf(dateStr, shiftStr){
+  if(shiftStr === 'المسائية'){
+    return { date: dateStr, shift: 'الصباحية' };
+  }
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() - 1);
+  return { date: d.toISOString().slice(0,10), shift: 'المسائية' };
+}
+
+// Build a status map: code -> 'عمل' | 'انتظار' | 'عطل' for a given saved shift state
+function statusMapFromState(state){
+  const map = {};
+  const rows = mergeSameCodeRows(parseMessageToRows(state.messageText || ''));
+  rows.forEach(r=>{ if(r.type==='لودر' || r.type==='حفار') map[r.type+'|'+r.code] = 'عمل'; });
+  (state.standbyLoaders||[]).forEach(s=> map['لودر|'+s.code] = 'انتظار');
+  (state.standbyExcavators||[]).forEach(s=> map['حفار|'+s.code] = 'انتظار');
+  (state.manualNotes||[]).forEach(n=>{
+    if(!n.type) return;
+    if(DOWN_STATUSES.includes(n.status)) map[n.type+'|'+n.code] = 'عطل';
+    else if(BACK_TO_WORK_STATUSES.includes(n.status) && !map[n.type+'|'+n.code]) map[n.type+'|'+n.code] = 'عمل';
+  });
+  return map;
+}
+
+document.getElementById('compareShiftBtn').addEventListener('click', async ()=>{
+  const box = document.getElementById('compareResultBox');
+  if(parsedRows.length===0){ alert('حوّلي النص لشيت الأول.'); return; }
+  const dateStr = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+  const shiftStr = document.getElementById('shiftInput').value || 'المسائية';
+  const prev = prevShiftOf(dateStr, shiftStr);
+  const prevKey = getShiftKey(prev.date, prev.shift);
+
+  let prevState = null;
+  try{
+    const res = await storageGet(prevKey);
+    if(res && res.value) prevState = JSON.parse(res.value);
+  }catch(e){ /* no data */ }
+
+  box.style.display = 'block';
+  if(!prevState){
+    box.innerHTML = `<div style="color:var(--muted);font-size:13px;">مفيش بيانات محفوظة لوردية ${prev.shift} بتاريخ ${prev.date} — مفيش حاجة تتقارن بيها.</div>`;
+    return;
+  }
+
+  const prevMap = statusMapFromState(prevState);
+  const currState = { messageText: document.getElementById('msgInput').value, manualNotes, standbyLoaders, standbyExcavators };
+  const currMap = statusMapFromState(currState);
+
+  const allKeys = new Set([...Object.keys(prevMap), ...Object.keys(currMap)]);
+  const changes = [];
+  allKeys.forEach(key=>{
+    const before = prevMap[key] || 'غير مسجل';
+    const after = currMap[key] || 'غير مسجل';
+    if(before !== after){
+      const [type, code] = key.split('|');
+      changes.push({type, code, before, after});
+    }
+  });
+
+  if(changes.length===0){
+    box.innerHTML = `<div style="color:#1e8e5a;font-size:13px;font-weight:700;">✓ مفيش تغيير في حالة أي معدة عن وردية ${prev.shift} (${prev.date}).</div>`;
+  } else {
+    box.innerHTML = `<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">مقارنة مع وردية ${prev.shift} بتاريخ ${prev.date}:</div>` +
+      changes.map(c=>`<div style="padding:7px 10px;background:#f7f9fc;border-radius:8px;margin-bottom:5px;font-size:13px;">
+        <b>${c.type} ${c.code}</b>: ${c.before} ← ${c.after}
+      </div>`).join('');
+  }
+});
+
+// ---------- Per-type text export (لوادر / حفارات) ----------
+function generateTypeReport(type){
+  const shiftStr = document.getElementById('shiftInput').value || 'المسائية';
+  const reportDate = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+  const dockRows = parsedRows.filter(r=>r.type===type && r.section==='dock');
+  const warehouseRows = parsedRows.filter(r=>r.type===type && r.section==='warehouse');
+  const standbyList = type==='لودر' ? standbyLoaders : standbyExcavators;
+  const downList = manualNotes.filter(n=>n.type===type && DOWN_STATUSES.includes(n.status));
+
+  const totalCount = dockRows.length + warehouseRows.length + standbyList.length + downList.length;
+  const typeLabel = type==='لودر' ? 'اللوادر' : 'الحفارات';
+  const shiftEmoji = shiftStr.includes('صباح') ? '🌅' : '🌇';
+
+  const SEP2 = '━━━━━━━━━━━━━━━';
+  const parts = [];
+  parts.push(`📋 ${typeLabel} ${totalCount} ${type} | ${reportDate} | ${shiftStr} ${shiftEmoji}`);
+  parts.push(SEP2);
+  parts.push(`🚜 ${typeLabel} الرصيف`);
+  parts.push(dockRows.length ? dockRows.map(r=>r.code).join('\n') : '—');
+  parts.push(SEP2);
+  parts.push(`🏗️ ${typeLabel} المخزن`);
+  parts.push(warehouseRows.length ? warehouseRows.map(r=>r.code).join('\n') : '—');
+  if(standbyList.length){
+    parts.push(SEP2);
+    parts.push(`⏳ ${typeLabel} في الانتظار`);
+    parts.push(standbyList.map(s=>s.code).join('\n'));
+  }
+  parts.push(SEP2);
+  parts.push(`🔧 ${typeLabel} العطلانة`);
+  parts.push(downList.length ? downList.map(n=>n.code).join('\n') : '—');
+  return parts.join('\n');
+}
+
+function showTypeExport(type){
+  if(parsedRows.length===0){ alert('حوّلي النص لشيت الأول.'); return; }
+  const output = document.getElementById('typeExportOutput');
+  output.value = generateTypeReport(type);
+  output.style.display = 'block';
+  document.getElementById('copyTypeExportBtn').style.display = 'block';
+}
+document.getElementById('exportLoadersBtn').addEventListener('click', ()=>showTypeExport('لودر'));
+document.getElementById('exportExcavatorsBtn').addEventListener('click', ()=>showTypeExport('حفار'));
+document.getElementById('copyTypeExportBtn').addEventListener('click', ()=>{
+  const output = document.getElementById('typeExportOutput');
+  output.select();
+  navigator.clipboard.writeText(output.value).catch(()=>document.execCommand('copy'));
 });
 
 document.getElementById('parseBtn').addEventListener('click', async ()=>{
