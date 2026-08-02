@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>مولد توزيعة المعدات</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  :root{
+    --navy:#0b2545;
+    --navy2:#13315c;
+    --gold:#c9a24b;
+    --bg:#f4f6fa;
+    --card:#ffffff;
+    --text:#1c2733;
+    --muted:#6b7785;
+    --border:#e2e6ec;
+    --green:#1e8e5a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI', Tahoma, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    padding:32px 16px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  header{
+    background:linear-gradient(135deg,var(--navy),var(--navy2));
+    color:#fff;
+    border-radius:16px;
+    padding:24px 28px;
+    margin-bottom:20px;
+    box-shadow:0 8px 24px rgba(11,37,69,.18);
+  }
+  header h1{margin:0 0 6px;font-size:20px;font-weight:700;}
+  header p{margin:0;color:#cdd8e8;font-size:13.5px;}
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:20px 22px;
+    margin-bottom:16px;
+    box-shadow:0 2px 10px rgba(20,30,50,.04);
+  }
+  .card h2{font-size:15px;margin:0 0 12px;color:var(--navy);}
+  .drop{
+    border:2px dashed #c3cede;
+    border-radius:12px;
+    padding:26px;
+    text-align:center;
+    cursor:pointer;
+    transition:.15s;
+    background:#fafbfd;
+  }
+  .drop:hover{border-color:var(--gold);background:#fdfaf3;}
+  .drop.drag{border-color:var(--gold);background:#fdfaf3;}
+  .drop input{display:none;}
+  .drop .icon{font-size:28px;margin-bottom:6px;}
+  .drop .main{font-weight:600;font-size:14px;}
+  .drop .sub{color:var(--muted);font-size:12.5px;margin-top:4px;}
+  .filename{margin-top:10px;font-size:13px;color:var(--green);font-weight:600;display:none;}
+  button.primary{
+    width:100%;
+    margin-top:14px;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    padding:13px;
+    border-radius:10px;
+    font-size:14.5px;
+    font-weight:700;
+    cursor:pointer;
+    transition:.15s;
+  }
+  button.primary:hover{background:var(--navy2);}
+  button.primary:disabled{background:#b7c1cf;cursor:not-allowed;}
+  .status{font-size:13px;margin-top:10px;padding:10px 12px;border-radius:8px;display:none;}
+  .status.err{background:#fdeceb;color:#c0392b;display:block;}
+  .status.ok{background:#eaf7ef;color:var(--green);display:block;}
+  textarea{
+    width:100%;
+    min-height:340px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:16px;
+    font-family:'Courier New', monospace;
+    font-size:13.5px;
+    line-height:1.9;
+    direction:rtl;
+    resize:vertical;
+    background:#fbfcfe;
+    white-space:pre-wrap;
+  }
+  .actions{display:flex;gap:10px;margin-top:12px;}
+  .actions button{
+    flex:1;
+    padding:11px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:#fff;
+    font-weight:700;
+    font-size:13.5px;
+    cursor:pointer;
+  }
+  .actions button.copy{background:var(--gold);border-color:var(--gold);color:#3a2f10;}
+  .actions button:hover{filter:brightness(0.97);}
+  .hint{background:#fff8ea;border:1px solid #f1e0af;border-radius:10px;padding:14px 16px;font-size:12.8px;color:#6b5518;line-height:1.8;}
+  .hint b{color:#4b3e10;}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px;}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .tabBtn{
+    flex:1;padding:12px;border-radius:10px;border:1px solid var(--border);
+    background:#fff;font-weight:700;font-size:14px;cursor:pointer;color:var(--muted);
+  }
+  .tabBtn.active{background:var(--navy);color:#fff;border-color:var(--navy);}
+  #previewTable th, #previewTable td{border:1px solid var(--border);padding:6px 8px;text-align:right;white-space:nowrap;}
+  #previewTable th{background:var(--navy);color:#fff;}
+  #previewTable tr:nth-child(even){background:#f7f9fc;}
+  #alertPanel{
+    background:#241a2e;
+    border:1px solid #5a2340;
+    border-radius:10px;
+    padding:14px 16px;
+  }
+  .alertLine{
+    font-size:13px;
+    padding:9px 10px;
+    border-radius:8px;
+    margin-bottom:6px;
+    color:#f0d7e0;
+    background:#3a1f36;
+  }
+  .alertLine.error{color:#ff8a8a;background:#3a1f24;}
+  .alertLine:last-child{margin-bottom:0;}
+  .alertOk{color:#7fe0a8;font-size:13.5px;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>📋 محوّل توزيعة المعدات</h1>
+    <p>الصق نص التوزيعة وحوّله لشيت إكسل منسّق.</p>
+  </header>
+
+  <div id="panelToSheet">
+    <div class="card" id="firebaseCard">
+      <h2>🔥 الحفظ من أي جهاز (Firebase — اختياري لكن مهم)</h2>
+      <div id="firebaseStatus" style="font-size:13px;margin-bottom:10px;padding:9px 12px;border-radius:8px;background:#fdeceb;color:#c0392b;">
+        غير متصل — البيانات دلوقتي بتتحفظ جوه Claude بس، ومش هتظهر لو فتحتي الأداة من متصفح تاني أو جهاز تاني.
+      </div>
+      <details id="firebaseSetupDetails">
+        <summary style="cursor:pointer;font-size:13px;color:var(--navy);font-weight:700;margin-bottom:10px;">إزاي أعمل حساب Firebase مجاني؟ (5 دقايق)</summary>
+        <ol style="font-size:12.5px;color:var(--muted);line-height:1.9;padding-right:20px;margin-bottom:12px;">
+          <li>افتحي <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> وسجلي دخول بحساب Google.</li>
+          <li>اضغطي "Add project" واختاري اسم (مثلاً sky-ports-equipment) وكمّلي الخطوات الافتراضية.</li>
+          <li>من القائمة الجانبية: Build ← Firestore Database ← Create database ← اختاري "Start in test mode" ← اختاري أقرب منطقة ← Enable.</li>
+          <li>من صفحة المشروع الرئيسية اضغطي أيقونة الويب "&lt;/&gt;" لتسجيل تطبيق جديد (من غير Hosting).</li>
+          <li>هيديكي كود فيه <code>const firebaseConfig = {...}</code> — انسخي الجزء اللي جوه الأقواس {} كله والصقيه تحت.</li>
+        </ol>
+      </details>
+      <textarea id="firebaseConfigInput" placeholder='الصقي هنا الجزء اللي جوه firebaseConfig = { ... } من صفحة Firebase' style="min-height:90px;font-size:12.5px;font-family:monospace;"></textarea>
+      <button class="primary" id="saveFirebaseBtn" style="margin-top:10px;">حفظ والاتصال</button>
+    </div>
+
+    <div class="card" id="authCard" style="display:none;">
+      <h2>👤 تسجيل الدخول</h2>
+      <div id="loggedOutView">
+        <button id="googleLoginBtn" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:#fff;font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;">
+          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.3 29.3 35 24 35c-6.1 0-11-4.9-11-11s4.9-11 11-11c2.8 0 5.3 1 7.3 2.7l6-6C33.6 6.5 29 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.3-.3-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.6 18.9 13 24 13c2.8 0 5.3 1 7.3 2.7l6-6C33.6 6.5 29 4.5 24 4.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 34.7 26.7 35.5 24 35.5c-5.3 0-9.6-3.4-11.3-8.1l-6.5 5C9.6 39 16.3 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.2 5.6l6.2 5.2C40.8 36 43.5 30.5 43.5 24c0-1.2-.1-2.3-.3-3.5z"/></svg>
+          <span>الدخول بحساب Google</span>
+        </button>
+        <div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:14px;">— أو بالإيميل —</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input type="email" id="authEmail" placeholder="الإيميل" style="flex:1;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+          <input type="password" id="authPassword" placeholder="كلمة السر" style="flex:1;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="primary" id="loginBtn" style="flex:1;">دخول</button>
+          <button id="signupBtn" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);background:#fff;font-weight:700;font-size:13.5px;cursor:pointer;">إنشاء حساب جديد</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">أول شخص يدخل هنا (بجوجل أو إيميل) بيبقى Admin تلقائي. أي حد بعده مشاهد بس لحد ما الـAdmin يضيفه.</div>
+      </div>
+      <div id="loggedInView" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <span id="userEmailDisplay" style="font-size:13.5px;font-weight:700;"></span>
+            <span id="roleDisplay" style="font-size:11.5px;padding:3px 8px;border-radius:12px;margin-right:6px;"></span>
+          </div>
+          <button id="logoutBtn" style="padding:8px 14px;border:none;border-radius:8px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:12.5px;">خروج</button>
+        </div>
+        <div id="adminManageBox" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+          <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:8px;">إدارة صلاحيات التعديل (Admins)</div>
+          <div id="adminEmailList" style="margin-bottom:8px;"></div>
+          <div style="display:flex;gap:6px;">
+            <input type="email" id="newAdminEmail" placeholder="إيميل الشخص اللي هيديله صلاحية تعديل" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;">
+            <button id="addAdminBtn" style="padding:8px 12px;border:none;border-radius:8px;background:var(--navy);color:#fff;cursor:pointer;font-size:12.5px;">إضافة</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📅 التقويم</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <button id="calPrevBtn" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;">‹</button>
+        <div id="calMonthLabel" style="font-weight:700;font-size:14px;"></div>
+        <button id="calNextBtn" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;">›</button>
+      </div>
+      <div id="calendarGrid"></div>
+      <div style="display:flex;gap:14px;margin-top:10px;font-size:11.5px;color:var(--muted);">
+        <span>🟢 فيها تقرير</span>
+        <span>⚪ فاضية</span>
+      </div>
+    </div>
+
+    <div class="card" id="viewerReportCard" style="display:none;">
+      <h2 id="viewerReportTitle">التقرير</h2>
+      <div id="viewerReportContent" style="font-size:13px;line-height:1.9;"></div>
+    </div>
+
+    <div id="editModeWrap">
+    <div class="card">
+      <h2>0) اليوم والوردية</h2>
+      <div style="display:flex;gap:10px;margin-bottom:8px;">
+        <div style="flex:1;">
+          <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">تاريخ الكشف</label>
+          <input type="date" id="dateInput" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">الوردية</label>
+          <select id="shiftInput" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <option value="المسائية">المسائية</option>
+            <option value="الصباحية">الصباحية</option>
+          </select>
+        </div>
+      </div>
+      <div id="shiftLoadStatus" style="font-size:12px;color:var(--muted);margin-bottom:4px;"></div>
+      <button id="carryForwardBtn" style="width:100%;padding:9px;border-radius:8px;border:1px dashed var(--gold);background:#fdfaf3;color:#7a5f1a;font-size:13px;cursor:pointer;margin-top:4px;">➜ ترحيل الأعطال والانتظارات للوردية التالية</button>
+    </div>
+
+    <div class="card">
+      <h2>1) الصق نص التوزيعة</h2>
+      <textarea id="msgInput" placeholder="الصق هنا نص الرسالة اللي بتبعتها..." style="min-height:260px;"></textarea>
+      <button class="primary" id="parseBtn">تحويل لشيت إكسل منسّق</button>
+      <div class="status" id="statusBox2"></div>
+    </div>
+    <div class="card" id="previewCard" style="display:none;">
+      <h2>2) معاينة البيانات المستخرجة</h2>
+      <div style="overflow-x:auto;">
+        <table id="previewTable" style="width:100%;border-collapse:collapse;font-size:12.5px;"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3) فحص اكتمال المعدات (اختياري)</h2>
+      <div style="display:flex;gap:10px;margin-bottom:10px;">
+        <div style="flex:1;">
+          <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">إجمالي عدد اللوادر</label>
+          <input type="number" id="loaderTotalInput" placeholder="مثال: 22" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">إجمالي عدد الحفارات</label>
+          <input type="number" id="excTotalInput" placeholder="مثال: 16" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+      </div>
+      <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">أكواد اللوادر الكاملة (اختياري — لمعرفة الكود الناقص بالتحديد، افصل بفاصلة)</label>
+      <textarea id="loaderCodesInput" style="min-height:50px;margin-bottom:10px;font-size:13px;" placeholder="2, 5, 10, 29, 30, 32, 51 ..."></textarea>
+      <label style="font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px;">أكواد الحفارات الكاملة (اختياري)</label>
+      <textarea id="excCodesInput" style="min-height:50px;margin-bottom:10px;font-size:13px;" placeholder="6, 7, 9, 15, 18, 20, 21 ..."></textarea>
+      <button class="primary" id="checkBtn">فحص الآن</button>
+      <div id="alertPanel" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>4) بنود ثابتة في الملخص (تُضاف كل مرة تلقائيًا)</h2>
+      <div id="pinnedList"></div>
+      <button id="addPinnedBtn" style="width:100%;padding:9px;border-radius:8px;border:1px dashed var(--border);background:#fff;font-size:13px;cursor:pointer;color:var(--muted);margin-top:6px;">+ إضافة بند ثابت</button>
+    </div>
+
+    <div class="card">
+      <h2>5) الأعطال والملاحظات اليدوية</h2>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <input type="checkbox" id="noteFreeTextToggle" style="width:16px;height:16px;">
+        <label for="noteFreeTextToggle" style="font-size:12.5px;color:var(--muted);cursor:pointer;">كتابة حرة (من غير قوائم)</label>
+      </div>
+
+      <div id="noteStructuredFields">
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <select id="noteType" style="flex:1;min-width:120px;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <option value="لودر">لودر</option>
+            <option value="حفار">حفار</option>
+            <option value="كلارك">كلارك</option>
+            <option value="رمالة">رمالة</option>
+            <option value="سيارة مياة">سيارة مياة</option>
+            <option value="ونش">ونش</option>
+            <option value="سيارة سينجل">سيارة سينجل</option>
+            <option value="سيارة دوبل">سيارة دوبل</option>
+          </select>
+          <select id="noteCodeSelect" style="flex:1;min-width:100px;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;display:none;">
+          </select>
+          <input type="text" id="noteCodeFree" placeholder="الكود / الاسم" style="flex:1;min-width:100px;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <select id="noteStatus" style="flex:1;min-width:130px;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <option value="عطل">عطل</option>
+            <option value="دخول عمل">دخول عمل</option>
+            <option value="دخول انتظار">دخول انتظار</option>
+            <option value="خروج نهائي">خروج نهائي</option>
+            <option value="عودة عمل">عودة عمل</option>
+          </select>
+          <input type="text" id="noteExtra" placeholder="ملاحظة (اختياري)" style="flex:2;min-width:140px;padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+      </div>
+
+      <div id="noteFreeTextField" style="display:none;margin-bottom:10px;">
+        <input type="text" id="noteFreeText" placeholder="اكتبي الملاحظة كاملة زي ما هي..." style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+      </div>
+
+      <button id="addNoteBtn" style="width:100%;padding:10px;border-radius:8px;border:none;background:var(--navy);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;">+ إضافة ملاحظة</button>
+      <div id="notesList" style="margin-top:12px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>6) الانتظارات (Standby)</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:8px;">لوادر انتظار</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input type="text" id="standbyLoaderCode" placeholder="كود اللودر" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <button id="addStandbyLoaderBtn" style="padding:8px 12px;border:none;border-radius:8px;background:var(--navy);color:#fff;cursor:pointer;font-size:13px;">+</button>
+          </div>
+          <input type="text" id="standbyLoaderNote" placeholder="ملاحظة (اختياري)" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;margin-bottom:8px;">
+          <div id="standbyLoaderList"></div>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:8px;">حفارات انتظار</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input type="text" id="standbyExcCode" placeholder="كود الحفار" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <button id="addStandbyExcBtn" style="padding:8px 12px;border:none;border-radius:8px;background:var(--navy);color:#fff;cursor:pointer;font-size:13px;">+</button>
+          </div>
+          <input type="text" id="standbyExcNote" placeholder="ملاحظة (اختياري)" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;margin-bottom:8px;">
+          <div id="standbyExcList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="downloadCard2" style="display:none;">
+      <button class="primary" id="downloadXlsxBtn2">⬇️ تحميل الشيت المنسّق (بالألوان)</button>
+    </div>
+
+    <div class="card" id="locationCheckCard">
+      <h2>7) فحص مراكب الأرصفة <span style="font-weight:400;color:var(--muted);font-size:12.5px;">(اختياري)</span></h2>
+
+      <div>
+        <div style="font-weight:700;font-size:13.5px;color:var(--navy);margin-bottom:4px;">🚢 مراكب الأرصفة اليوم</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">أي بيرث مربوط بأي مركب — عشان الأداة تنبهك لو اسم مركب على الرصيف غلط</div>
+        <div id="berthMapList"></div>
+        <button id="addBerthBtn" style="width:100%;padding:8px;border-radius:8px;border:1px dashed var(--border);background:#fafbfd;font-size:12.5px;cursor:pointer;color:var(--muted);margin-top:6px;">+ إضافة بيرث</button>
+      </div>
+
+      <button class="primary" id="checkLocationsBtn" style="margin-top:14px;">🔍 فحص المراكب</button>
+      <div id="locationAlertPanel" style="display:none;margin-top:12px;"></div>
+    </div>
+
+    <div class="hint">
+      <b>قاعدة الإكرامية الموحدة:</b> أي معدة (لودر أو حفار) شغالة على مركب (علي المركب/تحميل مركب/تخزين مركب) تاخد 100، وأي حاجة تانية (صرف عادي، تخزين كلنكر) تاخد 50. المكانس بتاخد 100 لو فيه مراكب على الرصيف و50 لو مفيش.<br><br>
+      <b>الترتيب:</b> الشغالة على مركب أولًا، بعدها الصرف العادي، وأخيرًا تخزين الكلنكر من غير مركب — و"تعتيق" بتتحول لـ"تخزين" أوتوماتيك.<br><br>
+      <b>المكانس في الملخص</b> بقت كل واحدة في صف لوحدها (جرار كود 50، جرار كود 51).<br><br>
+      <b>البنود الثابتة:</b> "جرار الجاز" و"رمالة" بيتضافوا كل مرة. لو الوردية "الصباحية" بتتضاف تلقائي "عربيات مياة" و"بدل وجبة SGS" كمان.<br><br>
+      <b>لو نفس كود المعدة اشتغل في مكانين مختلفين</b> بيتجمعوا في خانة واحدة أوتوماتيك.<br><br>
+      <b>فحص الاكتمال (التوفيق الكامل):</b> اكتبي إجمالي عدد اللوادر/الحفارات أو الصقي قائمة الأكواد الكاملة — الأداة دلوقتي بتقارن الإجمالي بمجموع (كشف العمل + الانتظار + الأعطال) مع بعض، وتنبهك لو كود ناقص من الكل، أو مسجل في أكتر من مكان في نفس الوقت.<br><br>
+      <b>فحص الأماكن والمراكب:</b> عبّيت خريطة أماكن مبدئية من صورة الساحة اللي بعتيها — <u>راجعيها وعدّليها</u> في مربع (كود=خامة)، لأنها تخمين مبدئي مش دقيق 100%. لو الخامة أو المكان في الرسالة مختلف عن الخريطة، أو المركب على الرصيف مش من ضمن مراكب الأرصفة المسجلة، هتظهر تنبيه.<br><br>
+      <b>اليوم والوردية محفوظين لوحدهم:</b> كل تاريخ + وردية له نسخة محفوظة مستقلة (نص التوزيعة، الأعطال، الانتظارات) — غيّري التاريخ أو الوردية من فوق وهتلاقي بيانات كل وردية زي ما سبتيها بالظبط، من غير ما تعيدي كتابة أي حاجة.<br><br>
+      <b>ترحيل الأعطال والانتظارات:</b> زرار "ترحيل للوردية التالية" بياخد أي عطل لسه حالته "عطل" + كل حالات الانتظار، وينقلهم تلقائي لملف الوردية الجاية (يحسب صح: مسائية اليوم → صباحية بكرة، صباحية اليوم → مسائية نفس اليوم).<br><br>
+      <b>قائمة المعدات الإجمالية بأكوادها</b> (في فحص الاكتمال) بتتحفظ أوتوماتيك في كل مرة تعدّليها — مفيش داعي تعيدي كتابتها كل يوم، إلا لو غيّرت الشركة عدد المعدات فعليًا.
+    </div>
+    </div>
+  </div>
+
+  <footer>يعمل بالكامل داخل المتصفح — لا يتم رفع أي بيانات لأي سيرفر</footer>
+</div>
+
+<script>
+document.getElementById('dateInput').value = new Date().toISOString().slice(0,10);
+
+// Cross-reference the master code lists (from "فحص اكتمال المعدات") to infer the type
+// of a bare equipment code that appears with no type word before it.
+function inferTypeFromMasterLists(code){
+  code = String(code).trim();
+  const loaderCodes = (document.getElementById('loaderCodesInput').value || '').split(/[,\n،]+/).map(s=>s.trim());
+  const excCodes = (document.getElementById('excCodesInput').value || '').split(/[,\n،]+/).map(s=>s.trim());
+  if(loaderCodes.includes(code)) return 'لودر';
+  if(excCodes.includes(code)) return 'حفار';
+  return null;
+}
+let unresolvedBareCodes = [];
+
+// ---------- Reverse: text -> structured rows ----------
+function parseMessageToRows(text){
+  unresolvedBareCodes = [];
+  const rawLines = text.split('\n').map(l=>l.trim().replace(/\s+/g,' '));
+  let section = null; // dock | sweepers | warehouse
+  const rows = [];
+  let i = 0;
+  const isSep = l => l==='' || /^[━_\-=]{3,}$/.test(l);
+  // matches a vessel/storage header line even without the leading 🚢 emoji
+  const looksLikeHeader = l => l.startsWith('🚢') ||
+    (l.includes('|') && /^(مركب|تخزين مركب|تعتيق مركب|تخزين|تعتيق)(\s|$)/.test(l));
+
+  while(i < rawLines.length){
+    const line = rawLines[i];
+    if(isSep(line)){ i++; continue; }
+    if(line.includes('توزيعة معدات الرصيف')){ section='dock'; i++; continue; }
+    if(line.includes('المكانس')){ section='sweepers'; i++; continue; }
+    if(line.includes('توزيعة معدات المخازن')){ section='warehouse'; i++; continue; }
+
+    if(section==='sweepers'){
+      const m = line.match(/جرار\s*مكنسة\s+(\S+)\s+في\s+(.+)/);
+      if(m){
+        rows.push({section:'sweepers', type:'جرار', code:m[1], location:m[2].trim(), vessel:'', material:'', notes:'مكنسة في '+m[2].trim()});
+      }
+      i++; continue;
+    }
+
+    if(looksLikeHeader(line)){
+      const header = line.replace(/^🚢\s*/,'').trim();
+      i++;
+      let detail = rawLines[i] || '';
+      while(detail.trim()==='' && i < rawLines.length-1){ i++; detail = rawLines[i]; }
+      i++;
+      let vessel='', location='', material='', notes='';
+      const hparts = header.split('|').map(s=>s.trim());
+      const head0 = hparts[0].replace(/تعتيق/g, 'تخزين');
+      if(head0.startsWith('تخزين مركب')){
+        vessel = head0.replace('تخزين مركب','').trim();
+        notes = 'تخزين مركب';
+        if(hparts.length >= 3){ material = hparts[1]; location = hparts[2]; }
+        else if(hparts.length === 2){ location = hparts[1]; }
+      } else if(head0.startsWith('مركب')){
+        vessel = head0.replace('مركب','').trim();
+        if(hparts.length >= 3){ material = hparts[1]; location = hparts[2]; }
+        else if(hparts.length === 2){ location = hparts[1]; }
+        const dparts = detail.split('|');
+        notes = (dparts[0]||'').trim().replace(/تعتيق/g, 'تخزين');
+        detail = dparts.slice(1).join('|').trim();
+      } else {
+        notes = head0;
+        location = hparts.slice(1).join('|').trim();
+      }
+      // normalize equipment-type words (plural -> singular) so carry-forward works
+      const TYPE_MAP = { 'حفارات':'حفار', 'لوادر':'لودر', 'جرارات':'جرار' };
+      const normType = t => TYPE_MAP[t] || t;
+      const items = detail.split(/[+,،]/).map(s=>s.trim()).filter(Boolean)
+        .map(s=>s.replace(/^([\u0600-\u06FF]+)(\d)/, '$1 $2')); // "لودر80" -> "لودر 80"
+      let lastType = null;
+      for(const it of items){
+        const parts = it.split(/\s+/).filter(Boolean);
+        let type, code;
+        if(parts.length >= 2){
+          type = normType(parts[0]);
+          code = parts.slice(1).join(' ');
+          lastType = type;
+        } else if(parts.length === 1 && lastType){
+          type = lastType;
+          code = parts[0];
+        } else if(parts.length === 1){
+          // no type context yet (first bare item in the message) — infer from the
+          // master code lists in "فحص اكتمال المعدات" if available
+          code = parts[0];
+          type = inferTypeFromMasterLists(code);
+          if(type) lastType = type;
+          else unresolvedBareCodes.push(code);
+        }
+        if(type && code){
+          rows.push({section, type, code, location, vessel, material, notes});
+        }
+      }
+      continue;
+    }
+    i++;
+  }
+  return rows;
+}
+
+function renderPreview(rows){
+  const table = document.getElementById('previewTable');
+  const headers = ['القسم','نوع المعدة','كود المعدة','مكان العمل','اسم المركب','نوع الخامة','ملاحظات','الإكرامية'];
+  let html = '<tr>' + headers.map(h=>`<th>${h}</th>`).join('') + '</tr>';
+  const dockVessels = dockHasVessels(rows);
+  for(const r of rows){
+    const tip = calcTip(r.section, r.type, r.notes, dockVessels);
+    const secLabel = r.section==='dock' ? 'الرصيف' : r.section==='warehouse' ? 'المخازن' : 'المكانس';
+    html += `<tr><td>${secLabel}</td><td>${r.type}</td><td>${r.code}</td><td>${r.location}</td><td>${r.vessel}</td><td>${r.material}</td><td>${r.notes}</td><td>${tip}</td></tr>`;
+  }
+  table.innerHTML = html;
+}
+
+let parsedRows = [];
+
+// ---------- Pinned summary items ----------
+let pinnedItems = [
+  { label: 'جرار الجاز', count: 2, price: 50 },
+  { label: 'رمالة', count: 1, price: 75 }
+];
+
+function renderPinnedList(){
+  const el = document.getElementById('pinnedList');
+  el.innerHTML = pinnedItems.map((p, idx) => `
+    <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+      <input type="text" value="${p.label}" data-idx="${idx}" data-field="label" class="pinnedField" style="flex:2;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+      <input type="number" value="${p.count}" data-idx="${idx}" data-field="count" class="pinnedField" style="width:70px;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;" placeholder="العدد">
+      <input type="number" value="${p.price}" data-idx="${idx}" data-field="price" class="pinnedField" style="width:80px;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;" placeholder="السعر">
+      <button data-idx="${idx}" class="removePinnedBtn" style="padding:8px 12px;border:none;border-radius:8px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:13px;">حذف</button>
+    </div>
+  `).join('');
+  el.querySelectorAll('.pinnedField').forEach(input=>{
+    input.addEventListener('input', e=>{
+      const idx = +e.target.dataset.idx, field = e.target.dataset.field;
+      pinnedItems[idx][field] = field==='label' ? e.target.value : (parseFloat(e.target.value)||0);
+    });
+  });
+  el.querySelectorAll('.removePinnedBtn').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      pinnedItems.splice(+e.target.dataset.idx, 1);
+      renderPinnedList();
+    });
+  });
+}
+document.getElementById('addPinnedBtn').addEventListener('click', ()=>{
+  pinnedItems.push({label:'', count:1, price:50});
+  renderPinnedList();
+});
+renderPinnedList();
+
+// ---------- Manual defect / notes list ----------
+let manualNotes = [];
+const DOWN_STATUSES = ['عطل', 'خروج نهائي'];
+const BACK_TO_WORK_STATUSES = ['دخول عمل', 'عودة عمل'];
+function noteColor(status){
+  if(DOWN_STATUSES.includes(status)) return '#ff8a8a';
+  if(BACK_TO_WORK_STATUSES.includes(status)) return '#7fe0a8';
+  if(status==='دخول انتظار') return '#f0c14b';
+  return '#cbd5e1'; // free-text / other
+}
+function renderNotesList(){
+  const el = document.getElementById('notesList');
+  if(manualNotes.length===0){ el.innerHTML=''; return; }
+  el.innerHTML = manualNotes.map((n, idx) => {
+    const color = noteColor(n.status);
+    const text = n.freeText ? n.extra : `${n.type} ${n.code} ${n.status}${n.extra ? ' — '+n.extra : ''}`;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;background:#241a2e;border-radius:8px;padding:9px 12px;margin-bottom:6px;">
+      <span style="color:${color};font-size:13px;font-weight:600;">${text}</span>
+      <button data-idx="${idx}" class="removeNoteBtn" style="padding:5px 10px;border:none;border-radius:6px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:12px;">حذف</button>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.removeNoteBtn').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      manualNotes.splice(+e.target.dataset.idx, 1);
+      renderNotesList();
+      saveShiftState();
+      if(parsedRows.length) runEquipmentCheck();
+    });
+  });
+}
+
+// Code field switches between a dropdown (fed by the master lists) for لودر/حفار,
+// and a free-text input for everything else (كلارك، رمالة، سيارات، ونش...).
+function refreshNoteCodeField(){
+  const type = document.getElementById('noteType').value;
+  const codeSelect = document.getElementById('noteCodeSelect');
+  const codeFree = document.getElementById('noteCodeFree');
+  if(type==='لودر' || type==='حفار'){
+    const raw = type==='لودر'
+      ? document.getElementById('loaderCodesInput').value
+      : document.getElementById('excCodesInput').value;
+    const codes = raw.split(/[,\n،]+/).map(s=>s.trim()).filter(Boolean);
+    if(codes.length){
+      codeSelect.innerHTML = codes.map(c=>`<option value="${c}">${c}</option>`).join('');
+      codeSelect.style.display = '';
+      codeFree.style.display = 'none';
+      return;
+    }
+  }
+  codeSelect.style.display = 'none';
+  codeFree.style.display = '';
+}
+document.getElementById('noteType').addEventListener('change', refreshNoteCodeField);
+refreshNoteCodeField();
+
+document.getElementById('noteFreeTextToggle').addEventListener('change', (e)=>{
+  document.getElementById('noteStructuredFields').style.display = e.target.checked ? 'none' : 'block';
+  document.getElementById('noteFreeTextField').style.display = e.target.checked ? 'block' : 'none';
+});
+
+document.getElementById('addNoteBtn').addEventListener('click', ()=>{
+  if(document.getElementById('noteFreeTextToggle').checked){
+    const text = document.getElementById('noteFreeText').value.trim();
+    if(!text){ alert('اكتبي الملاحظة الأول.'); return; }
+    manualNotes.push({freeText:true, status:'ملاحظة', type:'', code:'', extra:text});
+    document.getElementById('noteFreeText').value = '';
+  } else {
+    const status = document.getElementById('noteStatus').value;
+    const type = document.getElementById('noteType').value;
+    const codeSelect = document.getElementById('noteCodeSelect');
+    const codeFree = document.getElementById('noteCodeFree');
+    const code = (codeSelect.style.display !== 'none' ? codeSelect.value : codeFree.value).trim();
+    const extra = document.getElementById('noteExtra').value.trim();
+    if(!code){ alert('اختاري أو اكتبي كود/اسم المعدة الأول.'); return; }
+    manualNotes.push({status, type, code, extra});
+    codeFree.value = '';
+    document.getElementById('noteExtra').value = '';
+  }
+  renderNotesList();
+  saveShiftState();
+  if(parsedRows.length) runEquipmentCheck();
+});
+
+// ---------- Standby lists (لوادر انتظار / حفارات انتظار) ----------
+let standbyLoaders = [];
+let standbyExcavators = [];
+
+function renderStandbyList(listEl, arr, removeClass){
+  if(arr.length===0){ listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);">لا يوجد</div>'; return; }
+  listEl.innerHTML = arr.map((s, idx) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;background:#241a2e;border-radius:8px;padding:8px 10px;margin-bottom:6px;">
+      <span style="color:#e8d98a;font-size:12.5px;font-weight:600;">كود ${s.code}${s.note ? ' — '+s.note : ''}</span>
+      <button data-idx="${idx}" class="${removeClass}" style="padding:4px 9px;border:none;border-radius:6px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:11.5px;">حذف</button>
+    </div>`).join('');
+}
+function renderStandbyLists(){
+  renderStandbyList(document.getElementById('standbyLoaderList'), standbyLoaders, 'removeStandbyLoaderBtn');
+  renderStandbyList(document.getElementById('standbyExcList'), standbyExcavators, 'removeStandbyExcBtn');
+  document.querySelectorAll('.removeStandbyLoaderBtn').forEach(btn=>btn.addEventListener('click', e=>{
+    standbyLoaders.splice(+e.target.dataset.idx,1); renderStandbyLists(); saveShiftState(); if(parsedRows.length) runEquipmentCheck();
+  }));
+  document.querySelectorAll('.removeStandbyExcBtn').forEach(btn=>btn.addEventListener('click', e=>{
+    standbyExcavators.splice(+e.target.dataset.idx,1); renderStandbyLists(); saveShiftState(); if(parsedRows.length) runEquipmentCheck();
+  }));
+}
+document.getElementById('addStandbyLoaderBtn').addEventListener('click', ()=>{
+  const code = document.getElementById('standbyLoaderCode').value.trim();
+  const note = document.getElementById('standbyLoaderNote').value.trim();
+  if(!code) return;
+  standbyLoaders.push({code, note});
+  document.getElementById('standbyLoaderCode').value=''; document.getElementById('standbyLoaderNote').value='';
+  renderStandbyLists(); saveShiftState(); if(parsedRows.length) runEquipmentCheck();
+});
+document.getElementById('addStandbyExcBtn').addEventListener('click', ()=>{
+  const code = document.getElementById('standbyExcCode').value.trim();
+  const note = document.getElementById('standbyExcNote').value.trim();
+  if(!code) return;
+  standbyExcavators.push({code, note});
+  document.getElementById('standbyExcCode').value=''; document.getElementById('standbyExcNote').value='';
+  renderStandbyLists(); saveShiftState(); if(parsedRows.length) runEquipmentCheck();
+});
+
+// ---------- Universal storage adapter: Firebase (any device) > window.storage (inside Claude only) > in-memory ----------
+let firebaseDB = null;
+let firebaseAuth = null;
+let currentUser = null;
+let isAdmin = false;
+const memoryStore = {}; // last-resort fallback so the tool never crashes
+
+function setFirebaseStatus(connected, msg){
+  const el = document.getElementById('firebaseStatus');
+  if(!el) return;
+  el.style.background = connected ? '#eaf7ef' : '#fdeceb';
+  el.style.color = connected ? '#1e8e5a' : '#c0392b';
+  el.textContent = msg;
+}
+
+function initFirebase(config){
+  try{
+    if(!firebase.apps || firebase.apps.length === 0){
+      firebase.initializeApp(config);
+    }
+    firebaseDB = firebase.firestore();
+    firebaseAuth = firebase.auth();
+    setFirebaseStatus(true, '✓ متصلة بـ Firebase — البيانات هتتحفظ وتتفتح من أي جهاز أو متصفح.');
+    document.getElementById('authCard').style.display = 'block';
+    if(location.protocol === 'file:'){
+      const gBtn = document.getElementById('googleLoginBtn');
+      gBtn.disabled = true;
+      gBtn.style.opacity = '0.5';
+      gBtn.style.cursor = 'not-allowed';
+      gBtn.title = 'الدخول بجوجل مش متاح وانت شغال من على الجهاز مباشرة — استخدم الإيميل تحت، أو افتح الأداة من الرابط المنشور';
+      gBtn.querySelector('span').textContent = 'الدخول بجوجل (متاح بس من الرابط المنشور)';
+    }
+    firebaseAuth.onAuthStateChanged(onAuthChanged);
+    return true;
+  }catch(e){
+    firebaseDB = null;
+    setFirebaseStatus(false, 'فشل الاتصال بـ Firebase: ' + e.message);
+    return false;
+  }
+}
+
+// ---------- Auth + admin permissions ----------
+async function onAuthChanged(user){
+  currentUser = user;
+  if(!user){
+    isAdmin = false;
+    document.getElementById('loggedOutView').style.display = 'block';
+    document.getElementById('loggedInView').style.display = 'none';
+    applyPermissions();
+    return;
+  }
+  document.getElementById('loggedOutView').style.display = 'none';
+  document.getElementById('loggedInView').style.display = 'block';
+  document.getElementById('userEmailDisplay').textContent = user.email;
+
+  const adminsDoc = await firebaseDB.collection('config').doc('admins').get();
+  if(!adminsDoc.exists){
+    // bootstrap: first person ever to log in becomes the first admin
+    await firebaseDB.collection('config').doc('admins').set({ emails: [user.email] });
+    isAdmin = true;
+  } else {
+    const emails = adminsDoc.data().emails || [];
+    isAdmin = emails.includes(user.email);
+  }
+  const roleEl = document.getElementById('roleDisplay');
+  roleEl.textContent = isAdmin ? 'Admin — تعديل' : 'مشاهدة بس';
+  roleEl.style.background = isAdmin ? '#eaf7ef' : '#f0f0f0';
+  roleEl.style.color = isAdmin ? '#1e8e5a' : '#666';
+  document.getElementById('adminManageBox').style.display = isAdmin ? 'block' : 'none';
+  if(isAdmin) renderAdminList();
+  applyPermissions();
+}
+
+async function renderAdminList(){
+  const doc = await firebaseDB.collection('config').doc('admins').get();
+  const emails = (doc.exists ? doc.data().emails : []) || [];
+  const el = document.getElementById('adminEmailList');
+  el.innerHTML = emails.map((em,idx)=>`
+    <div style="display:flex;justify-content:space-between;align-items:center;background:#f7f9fc;border-radius:8px;padding:7px 10px;margin-bottom:5px;font-size:12.5px;">
+      <span>${em}</span>
+      ${emails.length>1 ? `<button data-email="${em}" class="removeAdminBtn" style="padding:3px 8px;border:none;border-radius:6px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:11px;">حذف</button>` : ''}
+    </div>`).join('');
+  el.querySelectorAll('.removeAdminBtn').forEach(btn=>{
+    btn.addEventListener('click', async (e)=>{
+      const emailToRemove = e.target.dataset.email;
+      const doc = await firebaseDB.collection('config').doc('admins').get();
+      const emails = (doc.data().emails||[]).filter(em=>em!==emailToRemove);
+      await firebaseDB.collection('config').doc('admins').set({emails});
+      renderAdminList();
+    });
+  });
+}
+
+document.getElementById('addAdminBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('newAdminEmail').value.trim();
+  if(!email) return;
+  const doc = await firebaseDB.collection('config').doc('admins').get();
+  const emails = (doc.exists ? doc.data().emails : []) || [];
+  if(!emails.includes(email)) emails.push(email);
+  await firebaseDB.collection('config').doc('admins').set({emails});
+  document.getElementById('newAdminEmail').value = '';
+  renderAdminList();
+});
+
+document.getElementById('googleLoginBtn').addEventListener('click', async ()=>{
+  try{
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await firebaseAuth.signInWithPopup(provider);
+  }catch(e){
+    alert('فشل الدخول بجوجل: ' + e.message);
+  }
+});
+document.getElementById('loginBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  try{
+    await firebaseAuth.signInWithEmailAndPassword(email, password);
+  }catch(e){ alert('فشل الدخول: ' + e.message); }
+});
+document.getElementById('signupBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if(!email || password.length < 6){ alert('اكتبي إيميل صحيح وكلمة سر 6 حروف على الأقل.'); return; }
+  try{
+    await firebaseAuth.createUserWithEmailAndPassword(email, password);
+  }catch(e){ alert('فشل إنشاء الحساب: ' + e.message); }
+});
+document.getElementById('logoutBtn').addEventListener('click', async ()=>{
+  await firebaseAuth.signOut();
+});
+
+// Switch the whole UI between edit mode (admins) and read-only viewer mode
+function applyPermissions(){
+  const editWrap = document.getElementById('editModeWrap');
+  const viewerCard = document.getElementById('viewerReportCard');
+  let banner = document.getElementById('permissionBanner');
+  if(!banner){
+    banner = document.createElement('div');
+    banner.id = 'permissionBanner';
+    banner.className = 'card';
+    document.getElementById('panelToSheet').insertBefore(banner, document.getElementById('editModeWrap'));
+  }
+  const isLocalFile = location.protocol === 'file:';
+
+  if(!firebaseDB || isLocalFile){
+    // no Firebase configured yet, OR running locally (double-clicked file) → always full
+    // edit access. Permission gating only makes sense for the shared hosted URL where
+    // strangers could open the link; on your own device there's nobody to gate.
+    banner.style.display = isLocalFile && firebaseDB ? 'block' : 'none';
+    if(isLocalFile && firebaseDB){
+      banner.innerHTML = '<div style="background:#eef2f8;color:var(--navy);padding:12px 14px;border-radius:8px;font-size:13px;">ℹ️ شغّال محليًا على جهازك — التعديل متاح دايمًا هنا بغض النظر عن تسجيل الدخول. تسجيل الدخول مطلوب بس على الرابط المنشور اللي غيرك ممكن يفتحه.</div>';
+    }
+    editWrap.style.display = 'block';
+    viewerCard.style.display = 'none';
+  } else if(!currentUser){
+    // connected to Firebase but not logged in yet → writes will be REJECTED by the
+    // security rules, so show edit mode as read-only with a clear explanation instead
+    // of silently failing.
+    banner.style.display = 'block';
+    banner.innerHTML = '<div style="background:#fdf3d9;color:#8a6d1a;padding:12px 14px;border-radius:8px;font-size:13px;">⚠️ متصل بـ Firebase بس <b>لسه مسجّلتش دخول</b> — أي تعديل هيترفض من غير حفظ. سجّل دخول أو اعمل حساب من كارت "تسجيل الدخول" فوق.</div>';
+    editWrap.style.display = 'none';
+    viewerCard.style.display = 'block';
+    renderViewerReport();
+  } else if(isAdmin){
+    banner.style.display = 'none';
+    editWrap.style.display = 'block';
+    viewerCard.style.display = 'none';
+  } else {
+    banner.style.display = 'block';
+    banner.innerHTML = '<div style="background:#eef2f8;color:var(--navy);padding:12px 14px;border-radius:8px;font-size:13px;">👁️ انت مسجل دخول كـ"مشاهدة بس" — التعديل متاح للـAdmin فقط.</div>';
+    editWrap.style.display = 'none';
+    viewerCard.style.display = 'block';
+    renderViewerReport();
+  }
+}
+
+async function storageGet(key){
+  if(firebaseDB){
+    try{
+      const doc = await firebaseDB.collection('equipmentTool').doc(key).get();
+      return doc.exists ? { key, value: doc.data().value } : null;
+    }catch(e){ console.error('Firestore get failed', e); return null; }
+  }
+  try{ return await window.storage.get(key); }
+  catch(e){ return memoryStore[key] ? { key, value: memoryStore[key] } : null; }
+}
+async function storageSet(key, value){
+  if(firebaseDB){
+    try{
+      await firebaseDB.collection('equipmentTool').doc(key).set({ value });
+      return { key, value };
+    }catch(e){ console.error('Firestore set failed', e); return null; }
+  }
+  try{ return await window.storage.set(key, value); }
+  catch(e){ memoryStore[key] = value; return { key, value }; }
+}
+
+// Load a saved Firebase config from localStorage (works once this file is opened
+// directly in a normal browser, outside Claude — that's the whole point here).
+(function tryLoadSavedFirebaseConfig(){
+  try{
+    const saved = localStorage.getItem('equipToolFirebaseConfig');
+    if(saved){
+      document.getElementById('firebaseConfigInput').value = saved;
+      initFirebase(JSON.parse(saved));
+    }
+  }catch(e){ /* localStorage unavailable (e.g. inside Claude's sandboxed preview) — that's fine */ }
+})();
+
+document.getElementById('saveFirebaseBtn').addEventListener('click', ()=>{
+  const raw = document.getElementById('firebaseConfigInput').value.trim();
+  if(!raw){ alert('الصقي كود إعدادات Firebase الأول.'); return; }
+  let config;
+  try{
+    // tolerate pasting the full "const firebaseConfig = {...};" line or just the {...} object
+    const objText = raw.includes('{') ? raw.slice(raw.indexOf('{'), raw.lastIndexOf('}')+1) : raw;
+    config = Function('"use strict"; return (' + objText + ')')();
+  }catch(e){
+    alert('معرفتش أقرا كود الإعدادات. تأكدي إنه نفس الشكل اللي Firebase دّاهولك.');
+    return;
+  }
+  const ok = initFirebase(config);
+  if(ok){
+    try{ localStorage.setItem('equipToolFirebaseConfig', JSON.stringify(config)); }
+    catch(e){ /* if localStorage isn't available here, connection still works for this session */ }
+  }
+});
+
+// ---------- Day/shift-keyed persistence ----------
+function getShiftKey(dateStr, shiftStr){
+  return `shift-data-${dateStr}-${shiftStr}`;
+}
+function currentShiftKey(){
+  const dateStr = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+  const shiftStr = document.getElementById('shiftInput').value || 'المسائية';
+  return getShiftKey(dateStr, shiftStr);
+}
+async function saveShiftState(){
+  try{
+    const state = {
+      messageText: document.getElementById('msgInput').value,
+      manualNotes, standbyLoaders, standbyExcavators
+    };
+    await storageSet(currentShiftKey(), JSON.stringify(state));
+  }catch(e){ /* storage optional */ }
+}
+async function loadShiftState(){
+  const statusEl = document.getElementById('shiftLoadStatus');
+  try{
+    const res = await storageGet(currentShiftKey());
+    if(res && res.value){
+      const s = JSON.parse(res.value);
+      document.getElementById('msgInput').value = s.messageText || '';
+      manualNotes = s.manualNotes || [];
+      standbyLoaders = s.standbyLoaders || [];
+      standbyExcavators = s.standbyExcavators || [];
+      statusEl.textContent = '✓ تم تحميل بيانات محفوظة لهذه الوردية';
+      statusEl.style.color = '#1e8e5a';
+    } else {
+      document.getElementById('msgInput').value = '';
+      manualNotes = []; standbyLoaders = []; standbyExcavators = [];
+      statusEl.textContent = 'وردية جديدة — لا توجد بيانات محفوظة بعد';
+      statusEl.style.color = 'var(--muted)';
+    }
+  }catch(e){
+    statusEl.textContent = '';
+  }
+  renderNotesList();
+  renderStandbyLists();
+}
+document.getElementById('dateInput').addEventListener('change', ()=>{ loadShiftState(); renderCalendar(); });
+document.getElementById('shiftInput').addEventListener('change', loadShiftState);
+document.getElementById('msgInput').addEventListener('blur', saveShiftState);
+
+// ---------- Calendar navigation ----------
+let calendarViewDate = new Date(); // month currently displayed
+const MONTH_NAMES = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const WEEKDAY_NAMES = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+
+async function dayHasData(dateStr){
+  try{
+    const morning = await storageGet(getShiftKey(dateStr, 'الصباحية'));
+    const evening = await storageGet(getShiftKey(dateStr, 'المسائية'));
+    return { morning: !!(morning && morning.value), evening: !!(evening && evening.value) };
+  }catch(e){ return { morning:false, evening:false }; }
+}
+
+async function renderCalendar(){
+  const y = calendarViewDate.getFullYear(), m = calendarViewDate.getMonth();
+  document.getElementById('calMonthLabel').textContent = `${MONTH_NAMES[m]} ${y}`;
+  const firstDay = new Date(y, m, 1);
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const startWeekday = firstDay.getDay();
+  const selectedDate = document.getElementById('dateInput').value;
+
+  const grid = document.getElementById('calendarGrid');
+  let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;">';
+  WEEKDAY_NAMES.forEach(w=> html += `<div style="font-size:11px;color:var(--muted);padding:4px 0;">${w}</div>`);
+  for(let i=0;i<startWeekday;i++) html += '<div></div>';
+
+  for(let d=1; d<=daysInMonth; d++){
+    const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isSelected = dateStr === selectedDate;
+    html += `<div class="calDay" data-date="${dateStr}" style="border:1px solid ${isSelected?'var(--navy)':'var(--border)'};border-radius:8px;padding:4px 2px;cursor:pointer;background:${isSelected?'#eef2f8':'#fff'};">
+      <div style="font-size:12.5px;font-weight:${isSelected?'700':'400'};">${d}</div>
+      <div class="calDots" id="calDots-${dateStr}" style="height:8px;"></div>
+    </div>`;
+  }
+  html += '</div>';
+  grid.innerHTML = html;
+
+  grid.querySelectorAll('.calDay').forEach(cell=>{
+    cell.addEventListener('click', ()=> openDayShiftPicker(cell.dataset.date));
+  });
+
+  // fill in dots (which days have saved data) without blocking the grid render
+  for(let d=1; d<=daysInMonth; d++){
+    const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    dayHasData(dateStr).then(({morning, evening})=>{
+      const el = document.getElementById(`calDots-${dateStr}`);
+      if(!el) return;
+      let dots = '';
+      if(morning) dots += '<span style="color:#1e8e5a;">●</span>';
+      if(evening) dots += '<span style="color:#27406b;">●</span>';
+      el.innerHTML = dots ? `<span style="font-size:9px;">${dots}</span>` : '';
+    });
+  }
+}
+
+async function openDayShiftPicker(dateStr){
+  const { morning, evening } = await dayHasData(dateStr);
+  const choice = prompt(
+    `اختاري الوردية ليوم ${dateStr}:\n1 = الصباحية${morning ? ' (فيها تقرير)' : ' (فاضية)'}\n2 = المسائية${evening ? ' (فيها تقرير)' : ' (فاضية)'}`,
+    morning ? '1' : '2'
+  );
+  if(choice !== '1' && choice !== '2') return;
+  document.getElementById('dateInput').value = dateStr;
+  document.getElementById('shiftInput').value = choice === '1' ? 'الصباحية' : 'المسائية';
+  renderCalendar();
+  if(isAdmin || !firebaseDB){
+    await loadShiftState();
+  } else {
+    await renderViewerReport();
+  }
+}
+
+document.getElementById('calPrevBtn').addEventListener('click', ()=>{
+  calendarViewDate.setMonth(calendarViewDate.getMonth()-1);
+  renderCalendar();
+});
+document.getElementById('calNextBtn').addEventListener('click', ()=>{
+  calendarViewDate.setMonth(calendarViewDate.getMonth()+1);
+  renderCalendar();
+});
+
+// ---------- Read-only report view for non-admin viewers ----------
+async function renderViewerReport(){
+  const dateStr = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+  const shiftStr = document.getElementById('shiftInput').value || 'المسائية';
+  document.getElementById('viewerReportTitle').textContent = `تقرير ${dateStr} — ${shiftStr}`;
+  const content = document.getElementById('viewerReportContent');
+  content.innerHTML = 'جاري التحميل...';
+
+  const res = await storageGet(getShiftKey(dateStr, shiftStr));
+  if(!res || !res.value){
+    content.innerHTML = '<div style="color:var(--muted);">لا يوجد تقرير محفوظ لهذا اليوم/الوردية.</div>';
+    return;
+  }
+  const s = JSON.parse(res.value);
+  const rows = mergeSameCodeRows(parseMessageToRows(s.messageText || ''));
+  let html = '';
+  if(rows.length === 0){
+    html += '<div style="color:var(--muted);">مفيش بيانات توزيعة متسجلة.</div>';
+  } else {
+    html += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;">';
+    html += '<tr style="background:var(--navy);color:#fff;"><th style="padding:6px;">النوع</th><th style="padding:6px;">الكود</th><th style="padding:6px;">المكان</th><th style="padding:6px;">المركب</th></tr>';
+    rows.forEach((r,i)=>{
+      html += `<tr style="background:${i%2?'#f7f9fc':'#fff'};border-bottom:1px solid var(--border);">
+        <td style="padding:6px;text-align:center;">${r.type}</td><td style="padding:6px;text-align:center;">${r.code}</td>
+        <td style="padding:6px;text-align:center;">${r.location}</td><td style="padding:6px;text-align:center;">${r.vessel||'-'}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+  const notes = s.manualNotes || [];
+  if(notes.length){
+    html += '<div style="margin-top:14px;font-weight:700;">الأعطال والملاحظات:</div>';
+    notes.forEach(n=>{
+      const text = n.freeText ? n.extra : `${n.type} ${n.code} — ${n.status}${n.extra?' — '+n.extra:''}`;
+      html += `<div style="padding:6px 0;color:${noteColor(n.status)};">${text}</div>`;
+    });
+  }
+  const standby = [...(s.standbyLoaders||[]).map(x=>'لودر '+x.code), ...(s.standbyExcavators||[]).map(x=>'حفار '+x.code)];
+  if(standby.length){
+    html += '<div style="margin-top:14px;font-weight:700;">الانتظارات:</div>';
+    html += standby.map(x=>`<div style="padding:4px 0;">${x}</div>`).join('');
+  }
+  content.innerHTML = html;
+}
+
+// ---------- Carry forward أعطال/انتظارات to the next shift ----------
+function nextShiftOf(dateStr, shiftStr){
+  if(shiftStr === 'الصباحية'){
+    return { date: dateStr, shift: 'المسائية' };
+  }
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + 1);
+  return { date: d.toISOString().slice(0,10), shift: 'الصباحية' };
+}
+document.getElementById('carryForwardBtn').addEventListener('click', async ()=>{
+  const dateStr = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+  const shiftStr = document.getElementById('shiftInput').value || 'المسائية';
+  const next = nextShiftOf(dateStr, shiftStr);
+  const nextKey = getShiftKey(next.date, next.shift);
+  let nextState = { messageText:'', manualNotes:[], standbyLoaders:[], standbyExcavators:[] };
+  try{
+    const res = await storageGet(nextKey);
+    if(res && res.value) nextState = JSON.parse(res.value);
+  }catch(e){ /* no existing data for next shift */ }
+
+  // only carry defects still open (ما زال عطل) and all current standby entries
+  const stillOpenDefects = manualNotes.filter(n=>n.status==='عطل');
+  nextState.manualNotes = [...(nextState.manualNotes||[]), ...stillOpenDefects];
+  nextState.standbyLoaders = [...(nextState.standbyLoaders||[]), ...standbyLoaders];
+  nextState.standbyExcavators = [...(nextState.standbyExcavators||[]), ...standbyExcavators];
+
+  try{
+    await storageSet(nextKey, JSON.stringify(nextState));
+    alert(`تم ترحيل ${stillOpenDefects.length} عطل و${standbyLoaders.length+standbyExcavators.length} حالة انتظار لوردية ${next.shift} بتاريخ ${next.date}.`);
+    document.getElementById('dateInput').value = next.date;
+    document.getElementById('shiftInput').value = next.shift;
+    await loadShiftState();
+  }catch(e){
+    alert('حصل خطأ أثناء الترحيل: ' + e.message);
+  }
+});
+
+document.getElementById('parseBtn').addEventListener('click', async ()=>{
+  const text = document.getElementById('msgInput').value;
+  const statusBox2 = document.getElementById('statusBox2');
+  if(!text.trim()){
+    statusBox2.className='status err'; statusBox2.style.display='block';
+    statusBox2.textContent='الصق نص الرسالة الأول.';
+    return;
+  }
+  try{
+    const rawRows = parseMessageToRows(text);
+    parsedRows = mergeSameCodeRows(rawRows);
+    if(parsedRows.length===0){
+      statusBox2.className='status err'; statusBox2.style.display='block';
+      statusBox2.textContent='معرفتش أستخرج أي صفوف. تأكد إن شكل الرسالة قريب من نموذج الأداة.';
+      document.getElementById('previewCard').style.display='none';
+      return;
+    }
+    renderPreview(parsedRows);
+    document.getElementById('previewCard').style.display='block';
+    document.getElementById('downloadCard2').style.display='block';
+    const mergedCount = parsedRows.filter(r=>r._merged).length;
+    statusBox2.className='status ok'; statusBox2.style.display='block';
+    statusBox2.textContent = `تم استخراج ${parsedRows.length} صف بنجاح ✓` + (mergedCount ? ` (تم دمج ${mergedCount} معدة شغالة في أكتر من مكان)` : '')
+      + (unresolvedBareCodes.length ? ` — تنبيه: الأكواد دي مكتوبة من غير نوع ومعرفتش أستنتجه (${unresolvedBareCodes.join(', ')})، اتجاهلت. اكتبي النوع صراحة أو ضيفيها لقوائم فحص الاكتمال.` : '');
+    await runEquipmentCheck();
+    await runLocationCheck();
+    await saveShiftState();
+  }catch(err){
+    statusBox2.className='status err'; statusBox2.style.display='block';
+    statusBox2.textContent='حصل خطأ: ' + err.message;
+  }
+});
+
+async function runEquipmentCheck(){
+  const panel = document.getElementById('alertPanel');
+  const loaderTotal = parseInt(document.getElementById('loaderTotalInput').value) || 0;
+  const excTotal = parseInt(document.getElementById('excTotalInput').value) || 0;
+  const loaderCodesRaw = document.getElementById('loaderCodesInput').value.trim();
+  const excCodesRaw = document.getElementById('excCodesInput').value.trim();
+  const loaderCodes = loaderCodesRaw ? loaderCodesRaw.split(/[,\n،]+/).map(s=>s.trim()).filter(Boolean) : [];
+  const excCodes = excCodesRaw ? excCodesRaw.split(/[,\n،]+/).map(s=>s.trim()).filter(Boolean) : [];
+
+  const dups = findCrossSectionDuplicates(parsedRows);
+  const loaderAlerts = reconcileEquipment('لودر', loaderCodes, loaderTotal, parsedRows, standbyLoaders, manualNotes);
+  const excAlerts = reconcileEquipment('حفار', excCodes, excTotal, parsedRows, standbyExcavators, manualNotes);
+
+  const alerts = [];
+  dups.forEach(d=>alerts.push({level:'error', text:`تنبيه: الكود مكرر — ${d.type} كود (${d.code}) ظاهر في أكتر من قسم (الرصيف/المخازن) في نفس الكشف.`}));
+  alerts.push(...loaderAlerts, ...excAlerts);
+
+  if(alerts.length===0){
+    panel.innerHTML = `<div class="alertOk">✓ كل المعدات محسوبة صح بين كشف العمل والانتظار والأعطال.</div>`;
+  } else {
+    panel.innerHTML = alerts.map(a=>`<div class="alertLine ${a.level}">${a.level==='error'?'●':'○'} ${a.text}</div>`).join('');
+  }
+  panel.style.display = 'block';
+
+  // persist settings for next time
+  try{
+    await storageSet('equip-check-settings', JSON.stringify({loaderTotal, excTotal, loaderCodesRaw, excCodesRaw}));
+  }catch(e){ /* storage optional */ }
+}
+
+// Auto-save the master equipment lists whenever edited (not just when "فحص الآن" is clicked)
+['loaderTotalInput','excTotalInput','loaderCodesInput','excCodesInput'].forEach(id=>{
+  document.getElementById(id).addEventListener('blur', async ()=>{
+    try{
+      await storageSet('equip-check-settings', JSON.stringify({
+        loaderTotal: parseInt(document.getElementById('loaderTotalInput').value) || 0,
+        excTotal: parseInt(document.getElementById('excTotalInput').value) || 0,
+        loaderCodesRaw: document.getElementById('loaderCodesInput').value.trim(),
+        excCodesRaw: document.getElementById('excCodesInput').value.trim()
+      }));
+    }catch(e){ /* storage optional */ }
+  });
+});
+
+document.getElementById('checkBtn').addEventListener('click', ()=>{
+  if(parsedRows.length===0){
+    alert('حوّل النص لشيت الأول (زرار "تحويل لشيت إكسل منسّق") عشان الفحص يشتغل على البيانات.');
+    return;
+  }
+  runEquipmentCheck();
+});
+
+// Load saved checker settings on startup
+(async ()=>{
+  try{
+    const res = await storageGet('equip-check-settings');
+    if(res && res.value){
+      const s = JSON.parse(res.value);
+      if(s.loaderTotal) document.getElementById('loaderTotalInput').value = s.loaderTotal;
+      if(s.excTotal) document.getElementById('excTotalInput').value = s.excTotal;
+      if(s.loaderCodesRaw) document.getElementById('loaderCodesInput').value = s.loaderCodesRaw;
+      if(s.excCodesRaw) document.getElementById('excCodesInput').value = s.excCodesRaw;
+    }
+  }catch(e){ /* no saved settings yet */ }
+})();
+
+// ---------- Berth/vessel validation ----------
+function checkBerths(rows, berthMap){
+  const alerts = [];
+  if(Object.keys(berthMap).length === 0) return alerts;
+  const knownVessels = new Set(Object.values(berthMap).map(v=>v.toUpperCase().trim()));
+  const dockVesselsSeen = new Set();
+  for(const r of rows){
+    if(r.section === 'dock' && r.vessel){
+      r.vessel.split('/').map(s=>s.trim()).forEach(v=>dockVesselsSeen.add(v));
+    }
+  }
+  dockVesselsSeen.forEach(v=>{
+    if(v && !knownVessels.has(v.toUpperCase())){
+      alerts.push({level:'error', text:`تنبيه: المركب "${v}" على الرصيف مش موجود في قائمة مراكب الأرصفة اليوم — ممكن يكون غلطة في الاسم.`});
+    }
+  });
+  return alerts;
+}
+
+// ---------- Berth/vessel list (add/remove rows, like the pinned items UI) ----------
+let berthList = [
+  { berth:'1', vessel:'NORD BAY' },
+  { berth:'2', vessel:'JOHNY' },
+  { berth:'3', vessel:'BENIGANE' },
+  { berth:'4', vessel:'MN LEO' }
+];
+function renderBerthList(){
+  const el = document.getElementById('berthMapList');
+  el.innerHTML = berthList.map((b, idx) => `
+    <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+      <span style="font-size:12.5px;color:var(--muted);white-space:nowrap;">بيرث</span>
+      <input type="text" value="${b.berth}" data-idx="${idx}" data-field="berth" class="berthField" style="width:60px;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;text-align:center;">
+      <span style="font-size:12.5px;color:var(--muted);">=</span>
+      <input type="text" value="${b.vessel}" data-idx="${idx}" data-field="vessel" class="berthField" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+      <button data-idx="${idx}" class="removeBerthBtn" style="padding:8px 12px;border:none;border-radius:8px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:13px;">حذف</button>
+    </div>
+  `).join('');
+  el.querySelectorAll('.berthField').forEach(input=>{
+    input.addEventListener('input', e=>{
+      const idx = +e.target.dataset.idx, field = e.target.dataset.field;
+      berthList[idx][field] = e.target.value;
+    });
+    input.addEventListener('blur', saveLocationCheckSettings);
+  });
+  el.querySelectorAll('.removeBerthBtn').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      berthList.splice(+e.target.dataset.idx, 1);
+      renderBerthList();
+      saveLocationCheckSettings();
+    });
+  });
+}
+document.getElementById('addBerthBtn').addEventListener('click', ()=>{
+  berthList.push({berth:'', vessel:''});
+  renderBerthList();
+});
+
+async function saveLocationCheckSettings(){
+  try{
+    await storageSet('location-check-settings', JSON.stringify({ berthList }));
+  }catch(e){ /* storage optional */ }
+}
+
+function berthListToMap(){
+  const map = {};
+  berthList.forEach(b=>{
+    if(b.berth && b.vessel) map[String(b.berth).trim()] = b.vessel.trim();
+  });
+  return map;
+}
+
+async function runLocationCheck(){
+  const panel = document.getElementById('locationAlertPanel');
+  if(parsedRows.length===0){
+    alert('حوّلي النص لشيت الأول عشان الفحص يشتغل على البيانات.');
+    return;
+  }
+  const berthMap = berthListToMap();
+  const alerts = checkBerths(parsedRows, berthMap);
+
+  if(alerts.length===0){
+    panel.innerHTML = `<div class="alertOk">✓ كل المراكب على الرصيف مطابقة لقائمة الأرصفة.</div>`;
+  } else {
+    panel.innerHTML = alerts.map(a=>`<div class="alertLine ${a.level}">${a.level==='error'?'●':'○'} ${a.text}</div>`).join('');
+  }
+  panel.style.display = 'block';
+
+  await saveLocationCheckSettings();
+}
+
+document.getElementById('checkLocationsBtn').addEventListener('click', runLocationCheck);
+
+// Load saved berth settings
+(async ()=>{
+  try{
+    const res = await storageGet('location-check-settings');
+    if(res && res.value){
+      const s = JSON.parse(res.value);
+      if(s.berthList && s.berthList.length) berthList = s.berthList;
+    }
+  }catch(e){ /* no saved settings yet */ }
+  renderBerthList();
+})();
+
+
+const COLOR = {
+  navy:'FF1B2A4A', navy2:'FF27406B', gold:'FFC9A24B', white:'FFFFFFFF',
+  green:'FF1E7145', red:'FFB23B3B', orange:'FFD9822B', gray:'FF3A3F4B', black:'FF17202B'
+};
+const VESSEL_PALETTE = ['FF4ECDC4','FFF2A6E0','FF8EC6F0','FFF6C453','FFB98CE0','FF6FCF97','FFE08C8C','FF8CD9E0'];
+
+function isDedicated(notes){
+  return notes.includes('علي المركب') || notes.includes('تحميل') || notes.includes('تخزين مركب');
+}
+function dockHasVessels(rows){
+  return rows.some(r => r.section==='dock' && r.vessel && isDedicated(r.notes));
+}
+function calcTip(section, type, notes, dockVesselsPresent){
+  if(section==='sweepers') return dockVesselsPresent ? 100 : 50;
+  return isDedicated(notes) ? 100 : 50;
+}
+function vesselColorMap(rows){
+  const colors = {}; let idx = 0;
+  for(const r of rows){
+    if(r.vessel && isDedicated(r.notes) && !colors[r.vessel]){
+      colors[r.vessel] = VESSEL_PALETTE[idx % VESSEL_PALETTE.length]; idx++;
+    }
+  }
+  return colors;
+}
+function rowColor(r, vcolors){
+  if(r.vessel && isDedicated(r.notes)) return vcolors[r.vessel] || COLOR.gray;
+  if(r.type==='جرار') return COLOR.green;
+  if(!r.vessel) return COLOR.black; // storage without a vessel (تخزين كلنكر)
+  // general صرف with a vessel: slag discharge gets its own color, coal/other stays gray
+  if(r.material && r.material.trim()==='سلاج') return COLOR.orange;
+  return COLOR.gray;
+}
+
+async function buildStyledWorkbook(rows, shiftLabel, reportDate, pinnedItems, manualNotes, expectedLoaderTotal, expectedExcTotal){
+  pinnedItems = pinnedItems || [];
+  manualNotes = manualNotes || [];
+  const vcolors = vesselColorMap(rows);
+  const dockVessels = dockHasVessels(rows);
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('أماكن المعدات', { views:[{rightToLeft:true}] });
+  ws.columns = [{width:20},{width:14},{width:18},{width:40},{width:16},{width:18},{width:10}];
+
+  let r = 1;
+  const fillCell = (cell, color, bold=true, fontColor=COLOR.white, size=13) => {
+    cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:color} };
+    cell.font = { bold, color:{argb:fontColor}, size, name:'Arial' };
+    cell.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+  };
+  const border = { top:{style:'thin',color:{argb:'FF444444'}}, bottom:{style:'thin',color:{argb:'FF444444'}}, left:{style:'thin',color:{argb:'FF444444'}}, right:{style:'thin',color:{argb:'FF444444'}} };
+
+  // Title
+  ws.mergeCells(r,1,r,7);
+  fillCell(ws.getCell(r,1), COLOR.navy, true, COLOR.gold, 20);
+  ws.getCell(r,1).value = 'كشف أماكن المعدات - شركة سكاي بورتس';
+  ws.getRow(r).height = 36; r++;
+
+  // Shift / date
+  ws.mergeCells(r,1,r,2); fillCell(ws.getCell(r,1), COLOR.navy2, true, COLOR.white, 14); ws.getCell(r,1).value = `الوردية: ${shiftLabel}`;
+  ws.mergeCells(r,3,r,5); fillCell(ws.getCell(r,3), COLOR.navy2, true, COLOR.white, 14); ws.getCell(r,3).value = 'تاريخ الكشف';
+  ws.mergeCells(r,6,r,7); fillCell(ws.getCell(r,6), COLOR.navy2, true, COLOR.white, 14); ws.getCell(r,6).value = reportDate;
+  for(let c=1;c<=7;c++) ws.getCell(r,c).border = border;
+  ws.getRow(r).height = 26; r += 2;
+
+  const headers = ['نوع المعدة','كود المعدة','مكان العمل','اسم المركب','نوع الخامة','ملاحظات','الإكرامية'];
+
+  function sectionTitle(title, emoji){
+    ws.mergeCells(r,1,r,7); fillCell(ws.getCell(r,1), COLOR.navy, true, COLOR.white, 16);
+    ws.getCell(r,1).value = `${emoji} ${title} ${emoji}`; ws.getRow(r).height = 28; r++;
+  }
+  function subsectionTitle(text, color){
+    ws.mergeCells(r,1,r,7); fillCell(ws.getCell(r,1), color, true, COLOR.white, 13);
+    ws.getCell(r,1).value = text; ws.getRow(r).height = 22; r++;
+  }
+  function headerRow(){
+    headers.forEach((h,idx)=>{ const c = ws.getCell(r, idx+1); fillCell(c, COLOR.navy, true, COLOR.white, 13); c.value = h; c.border = border; });
+    ws.getRow(r).height = 22; r++;
+  }
+  function dataRow(row){
+    const tip = calcTip(row.section, row.type, row.notes, dockVessels);
+    const color = rowColor(row, vcolors);
+    const vals = [row.type, row.code, row.location, row.vessel||'', row.material||'', row.notes, tip];
+    vals.forEach((v, idx)=>{ const c = ws.getCell(r, idx+1); fillCell(c, color, true, COLOR.white, 13); c.value = v; c.border = border; });
+    ws.getRow(r).height = 22; r++;
+    return tip;
+  }
+  function totalsRow(loaderCt, excCt, label){
+    ws.mergeCells(r,1,r,3); fillCell(ws.getCell(r,1), COLOR.red, true, COLOR.white, 13); ws.getCell(r,1).value = label;
+    ws.mergeCells(r,4,r,7); fillCell(ws.getCell(r,4), COLOR.navy2, true, COLOR.white, 13); ws.getCell(r,4).value = `لوادر: ${loaderCt} | حفارات: ${excCt}`;
+    ws.getRow(r).height = 24; r += 2;
+  }
+
+  const allTips = [];
+  function priorityScore(x){
+    if(isDedicated(x.notes)) return 0;
+    if(!x.vessel) return 3; // storage without a vessel (تخزين/تخزين كلنكر) — goes last
+    if(x.material && x.material.trim()==='فحم') return 1; // general صرف فحم — grouped together
+    return 2; // general صرف of any other material (سلاج، إلخ) — after coal, before storage
+  }
+  function renderSection(secKey, title, emoji, subLabels){
+    const loaders = rows.filter(x=>x.section===secKey && x.type==='لودر').sort((a,b)=>priorityScore(a)-priorityScore(b));
+    const excavators = rows.filter(x=>x.section===secKey && x.type==='حفار').sort((a,b)=>priorityScore(a)-priorityScore(b));
+    if(loaders.length===0 && excavators.length===0) return;
+    sectionTitle(title, emoji);
+    if(loaders.length){ subsectionTitle(subLabels[0], COLOR.navy2); headerRow(); loaders.forEach(row=>allTips.push([row, dataRow(row)])); }
+    if(excavators.length){ subsectionTitle(subLabels[1], COLOR.green); headerRow(); excavators.forEach(row=>allTips.push([row, dataRow(row)])); }
+    totalsRow(loaders.length, excavators.length, `${emoji} إجمالي معدات ${title} ${emoji}`);
+  }
+
+  renderSection('dock', 'الرصيف', '🚢', ['لوادر الرصيف','حفارات الرصيف']);
+  renderSection('warehouse', 'المخزن / الساحات', '🏭', ['لوادر صرف وتخزين','حفارات تخزين وتشفيت وصرف']);
+
+  const sweepers = rows.filter(x=>x.section==='sweepers');
+  if(sweepers.length){
+    sectionTitle('المكانس', '🧹'); headerRow();
+    sweepers.forEach(row=>allTips.push([row, dataRow(row)]));
+    totalsRow(sweepers.length, 0, '🧹 إجمالي معدات المكانس 🧹');
+  }
+
+  // Overall working summary — the TOTAL is pinned to what's entered in "فحص اكتمال المعدات"
+  // (not recalculated), since mismatches are already flagged by that check separately.
+  const workingLoaders = rows.filter(x=>x.type==='لودر').length;
+  const workingExc = rows.filter(x=>x.type==='حفار').length;
+  const standbyLoaderCount = standbyLoaders.length;
+  const standbyExcCount = standbyExcavators.length;
+  const downLoaderCount = manualNotes.filter(n=>n.type==='لودر' && DOWN_STATUSES.includes(n.status)).length;
+  const downExcCount = manualNotes.filter(n=>n.type==='حفار' && DOWN_STATUSES.includes(n.status)).length;
+  const observedLoaderTotal = workingLoaders + standbyLoaderCount + downLoaderCount;
+  const observedExcTotal = workingExc + standbyExcCount + downExcCount;
+  const totalLoaders = expectedLoaderTotal || observedLoaderTotal;
+  const totalExc = expectedExcTotal || observedExcTotal;
+  const loaderMismatch = expectedLoaderTotal && expectedLoaderTotal !== observedLoaderTotal;
+  const excMismatch = expectedExcTotal && expectedExcTotal !== observedExcTotal;
+  ws.mergeCells(r,1,r,7); fillCell(ws.getCell(r,1), COLOR.navy, true, COLOR.white, 15);
+  ws.getCell(r,1).value = 'إجمالي المعدات التي تعمل في آخر الوردية'; ws.getRow(r).height=24; r++;
+  ws.mergeCells(r,1,r,3); fillCell(ws.getCell(r,1), loaderMismatch ? COLOR.red : COLOR.navy2, true, COLOR.white, 13);
+  ws.getCell(r,1).value = `اللوادر: ${totalLoaders} (شغال: ${workingLoaders} - انتظار: ${standbyLoaderCount} - عطلان: ${downLoaderCount})${loaderMismatch ? ' ⚠ لا يطابق العدد المُدخل' : ''}`;
+  ws.mergeCells(r,4,r,7); fillCell(ws.getCell(r,4), excMismatch ? COLOR.red : COLOR.navy2, true, COLOR.white, 13);
+  ws.getCell(r,4).value = `الحفارات: ${totalExc} (شغال: ${workingExc} - انتظار: ${standbyExcCount} - عطلان: ${downExcCount})${excMismatch ? ' ⚠ لا يطابق العدد المُدخل' : ''}`;
+  ws.getRow(r).height = 24; r += 2;
+
+  // ---- Side-by-side: الأعطال والملاحظات اليدوية (right, cols1-3) | الملخص والإكراميات (left, cols4-7) ----
+  const agg = {};
+  for(const [row, tip] of allTips){
+    let label;
+    if(row.type==='جرار') label = `جرار كود ${row.code}`;
+    else if(row.vessel && isDedicated(row.notes)) label = `${row.type==='لودر'?'لوادر':'حفارات'} مركب ${row.vessel}`;
+    else if(row.notes && row.notes.includes('كنسة')) label = `${row.type==='لودر'?'لوادر':'حفارات'} صرف وتخزين وكنسة`;
+    else label = `${row.type==='لودر'?'لوادر':'حفارات'} صرف وتخزين`;
+    const key = label+'|'+tip;
+    agg[key] = agg[key] || {label, tip, count:0};
+    agg[key].count++;
+  }
+  let aggRows = Object.values(agg);
+  // pinned/fixed extras (e.g. جرار الجاز، رمالة) always included
+  pinnedItems.filter(p=>p.label && p.label.trim()).forEach(p=>{
+    aggRows.push({label:p.label, tip:p.price, count:p.count});
+  });
+  // shift-specific pinned extras
+  if(shiftLabel && shiftLabel.includes('صباح')){
+    aggRows.push({label:'عربيات مياة', tip:100, count:5});
+    aggRows.push({label:'بدل وجبة SGS', tip:120, count:1});
+  }
+
+  // fixed display order: لوادر مركب، لوادر صرف وتخزين، حفارات مركب، حفارات صرف وتخزين، ثم الباقي
+  function summaryPriority(label){
+    if(label.startsWith('لوادر مركب')) return 0;
+    if(label.startsWith('لوادر صرف وتخزين')) return 1;
+    if(label.startsWith('حفارات مركب')) return 2;
+    if(label.startsWith('حفارات صرف وتخزين')) return 3;
+    return 4;
+  }
+  aggRows = aggRows
+    .map((row, idx) => ({row, idx}))
+    .sort((a,b) => summaryPriority(a.row.label) - summaryPriority(b.row.label) || a.idx - b.idx)
+    .map(x => x.row);
+
+  const rowCount = Math.max(aggRows.length + 1, manualNotes.length, 4);
+
+  // top header row (both blocks)
+  ws.mergeCells(r,1,r,3); fillCell(ws.getCell(r,1), COLOR.green, true, COLOR.white, 14);
+  ws.getCell(r,1).value = 'الأعطال والملاحظات اليدوية';
+  ws.mergeCells(r,4,r,7); fillCell(ws.getCell(r,4), COLOR.green, true, COLOR.white, 14);
+  ws.getCell(r,4).value = 'الملخص والإكراميات';
+  ws.getRow(r).height = 24; r++;
+  const blockStartRow = r;
+
+  // summary column-header row (aligned with first defect row)
+  ['الملخص','العدد','السعر','الإجمالي'].forEach((h,idx)=>{ const c=ws.getCell(r, idx+4); fillCell(c, COLOR.navy, true, COLOR.white, 13); c.value=h; c.border=border; });
+  ws.getRow(r).height = 22;
+
+  const NOTE_COLOR = { 'عطل':'FFB23B3B', 'خروج نهائي':'FFB23B3B', 'دخول عمل':'FF1E7145', 'عودة عمل':'FF1E7145', 'دخول انتظار':'FFD9822B', 'ملاحظة':'FF3A3F4B' };
+
+  let grandTotal = 0;
+  for(let k=0; k<rowCount; k++){
+    const rowIdx = blockStartRow + k;
+    // right block: real manual note if present, else empty placeholder
+    ws.mergeCells(rowIdx,1,rowIdx,3);
+    const dc = ws.getCell(rowIdx,1);
+    const note = manualNotes[k];
+    if(note){
+      dc.value = `${note.type} ${note.code} ${note.status}${note.extra ? ' — '+note.extra : ''}`;
+      dc.fill = {type:'pattern', pattern:'solid', fgColor:{argb: NOTE_COLOR[note.status] || COLOR.black}};
+    } else {
+      dc.fill = {type:'pattern', pattern:'solid', fgColor:{argb:COLOR.black}};
+    }
+    dc.font = {bold:true, color:{argb:COLOR.white}, size:13, name:'Arial'};
+    dc.alignment = {horizontal:'center', vertical:'middle'};
+    dc.border = border;
+    // left block: skip the header row we already wrote, fill data rows after it
+    if(k > 0){
+      const agRow = aggRows[k-1];
+      if(agRow){
+        const total = agRow.tip*agRow.count; grandTotal += total;
+        [agRow.label, agRow.count, agRow.tip, total].forEach((v, idx)=>{
+          const c = ws.getCell(rowIdx, idx+4); fillCell(c, COLOR.black, true, COLOR.white, 13); c.value=v; c.border=border;
+        });
+      } else {
+        for(let c=4;c<=7;c++){ const cc=ws.getCell(rowIdx,c); cc.fill={type:'pattern',pattern:'solid',fgColor:{argb:COLOR.black}}; cc.border=border; }
+      }
+    }
+    ws.getRow(rowIdx).height = 22;
+  }
+  r = blockStartRow + rowCount;
+
+  ws.mergeCells(r,1,r,6); fillCell(ws.getCell(r,1), COLOR.green, true, COLOR.white, 14); ws.getCell(r,1).value = '';
+  fillCell(ws.getCell(r,7), COLOR.green, true, COLOR.white, 16); ws.getCell(r,7).value = grandTotal;
+  ws.getRow(r).height = 26; r += 2;
+
+  // Standby (real data from standbyLoaders/standbyExcavators) — all codes joined side by side
+  ws.mergeCells(r,1,r,7); fillCell(ws.getCell(r,1), COLOR.orange, true, COLOR.white, 14); ws.getCell(r,1).value = 'الانتظارات (Standby)'; ws.getRow(r).height=24; r++;
+  ws.mergeCells(r,1,r,3); fillCell(ws.getCell(r,1), COLOR.green, true, COLOR.white, 13); ws.getCell(r,1).value = 'حفارات انتظار';
+  ws.mergeCells(r,4,r,7); fillCell(ws.getCell(r,4), COLOR.green, true, COLOR.white, 13); ws.getCell(r,4).value = 'لوادر انتظار'; ws.getRow(r).height=22; r++;
+
+  function formatStandbyLine(list, emptyLabel){
+    if(!list.length) return emptyLabel;
+    return list.map(s => s.code + (s.note ? ` (${s.note})` : '')).join(' / ');
+  }
+
+  ws.mergeCells(r,1,r,3);
+  const excCell = ws.getCell(r,1);
+  excCell.value = formatStandbyLine(standbyExcavators, 'لا توجد حفارات في الانتظار');
+  excCell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:COLOR.black}};
+  excCell.font = {bold:true, color:{argb:COLOR.white}, size:13, name:'Arial'};
+  excCell.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
+  excCell.border = border;
+
+  ws.mergeCells(r,4,r,7);
+  const loadCell = ws.getCell(r,4);
+  loadCell.value = formatStandbyLine(standbyLoaders, 'لا توجد لوادر في الانتظار');
+  loadCell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:COLOR.black}};
+  loadCell.font = {bold:true, color:{argb:COLOR.white}, size:13, name:'Arial'};
+  loadCell.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
+  loadCell.border = border;
+
+  ws.getRow(r).height = 26; r++;
+
+  return wb;
+}
+
+document.getElementById('downloadXlsxBtn2').addEventListener('click', async ()=>{
+  const btn = document.getElementById('downloadXlsxBtn2');
+  const original = btn.textContent;
+  btn.textContent = 'جاري التجهيز...'; btn.disabled = true;
+  try{
+    const shiftLabel = document.getElementById('shiftInput').value || 'المسائية';
+    const reportDate = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+    const expectedLoaderTotal = parseInt(document.getElementById('loaderTotalInput').value) || 0;
+    const expectedExcTotal = parseInt(document.getElementById('excTotalInput').value) || 0;
+    const wb = await buildStyledWorkbook(parsedRows, shiftLabel, reportDate, pinnedItems, manualNotes, expectedLoaderTotal, expectedExcTotal);
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {type:'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'كشف_أماكن_المعدات.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  }catch(err){
+    alert('حصل خطأ أثناء بناء الملف: ' + err.message);
+  }finally{
+    btn.textContent = original; btn.disabled = false;
+  }
+});
+
+// Merge rows where the SAME equipment (type+code) appears more than once within
+// the same section (e.g. حفار 30 working at two locations) into a single combined row.
+function mergeSameCodeRows(rows){
+  const groups = new Map();
+  const order = [];
+  for(const r of rows){
+    if(r.section === 'sweepers'){ order.push({...r, _merged:false}); continue; }
+    const key = r.section+'|'+r.type+'|'+r.code;
+    if(!groups.has(key)){
+      const g = {section:r.section, type:r.type, code:r.code,
+                 locations:[r.location].filter(Boolean),
+                 vessels:[r.vessel].filter(Boolean),
+                 materials:[r.material].filter(Boolean),
+                 notesList:[r.notes].filter(Boolean),
+                 _merged:false};
+      groups.set(key, g);
+      order.push(g);
+    } else {
+      const g = groups.get(key);
+      if(r.location && !g.locations.includes(r.location)) g.locations.push(r.location);
+      if(r.vessel && !g.vessels.includes(r.vessel)) g.vessels.push(r.vessel);
+      if(r.material && !g.materials.includes(r.material)) g.materials.push(r.material);
+      if(r.notes && !g.notesList.includes(r.notes)) g.notesList.push(r.notes);
+      g._merged = true;
+    }
+  }
+  return order.map(g=>{
+    if(g._merged === undefined) return g;
+    if(!g.locations) return g; // sweepers, untouched
+    return {
+      section: g.section, type: g.type, code: g.code,
+      location: g.locations.join(' / '),
+      vessel: g.vessels.join(' / '),
+      material: g.materials.join(' / '),
+      notes: g.notesList.join(' / '),
+      _merged: g._merged
+    };
+  });
+}
+
+// Detect the same equipment code appearing in more than one SECTION (dock vs warehouse) —
+// a likely data-entry mistake, since merging already handles same-section duplicates.
+function findCrossSectionDuplicates(rows){
+  const map = new Map();
+  for(const r of rows){
+    if(r.section==='sweepers') continue;
+    const key = r.type+'|'+r.code;
+    if(!map.has(key)) map.set(key, new Set());
+    map.get(key).add(r.section);
+  }
+  const dups = [];
+  for(const [key, secs] of map){
+    if(secs.size > 1){
+      const [type, code] = key.split('|');
+      dups.push({type, code});
+    }
+  }
+  return dups;
+}
+
+// Full reconciliation: total fleet vs (working in report + standby + defects).
+// Flags codes missing from all three buckets, and codes appearing in more than one bucket.
+function reconcileEquipment(type, masterCodes, expectedTotal, workingRows, standbyList, defectNotes){
+  const alerts = [];
+  const sources = {}; // code -> [source labels]
+  const addSource = (code, label) => {
+    code = String(code).trim();
+    if(!code) return;
+    sources[code] = sources[code] || [];
+    if(!sources[code].includes(label)) sources[code].push(label);
+  };
+  workingRows.filter(r=>r.type===type).forEach(r=>addSource(r.code, 'كشف العمل'));
+  standbyList.forEach(s=>addSource(s.code, 'الانتظار'));
+  defectNotes.filter(n=>n.type===type && DOWN_STATUSES.includes(n.status)).forEach(n=>addSource(n.code, 'الأعطال'));
+
+  const typeLabel = type==='لودر' ? 'اللودر' : 'الحفار';
+
+  if(masterCodes && masterCodes.length){
+    masterCodes.forEach(code=>{
+      code = String(code).trim();
+      const found = sources[code] || [];
+      if(found.length===0){
+        alerts.push({level:'warn', text:`تنبيه: ${typeLabel} كود (${code}) مش موجود لا في كشف العمل ولا الانتظار ولا الأعطال.`});
+      } else if(found.length>1){
+        alerts.push({level:'error', text:`تنبيه: ${typeLabel} كود (${code}) مسجل في أكتر من مكان: ${found.join(' و ')}.`});
+      }
+    });
+  } else if(expectedTotal){
+    const accountedCount = Object.keys(sources).length;
+    if(accountedCount < expectedTotal){
+      alerts.push({level:'warn', text:`عدد ${typeLabel === 'اللودر' ? 'اللوادر' : 'الحفارات'} المحسوبة (عمل+انتظار+أعطال): ${accountedCount} من إجمالي ${expectedTotal} — ناقص ${expectedTotal-accountedCount}.`});
+    } else if(accountedCount > expectedTotal){
+      alerts.push({level:'warn', text:`عدد ${typeLabel === 'اللودر' ? 'اللوادر' : 'الحفارات'} المحسوبة: ${accountedCount} أكتر من الإجمالي المسجل ${expectedTotal} — راجعي الأكواد.`});
+    }
+  }
+  return alerts;
+}
+
+
+// Now that all state (manualNotes, standbyLoaders, standbyExcavators) is declared, load saved shift data
+loadShiftState();
+renderCalendar();
+applyPermissions(); // default: no Firebase configured yet → full edit mode (same as before)
+
+</script>
+</body>
+</html>
