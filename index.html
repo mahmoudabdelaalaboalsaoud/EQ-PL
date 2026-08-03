@@ -154,7 +154,10 @@
 
   <div id="panelToSheet">
     <details class="card" id="firebaseCard">
-      <summary style="cursor:pointer;list-style:none;"><h2 style="display:inline;">🔥 الحفظ من أي جهاز (Firebase — اختياري لكن مهم)</h2></summary>
+      <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;">
+        <h2 style="display:inline;">🔥 الحفظ من أي جهاز</h2>
+        <span id="syncBadge" style="font-size:11.5px;padding:3px 10px;border-radius:12px;background:#fdeceb;color:#c0392b;font-weight:700;">● غير متصل</span>
+      </summary>
       <div style="margin-top:14px;">
       <div id="firebaseStatus" style="font-size:13px;margin-bottom:10px;padding:9px 12px;border-radius:8px;background:#fdeceb;color:#c0392b;">
         غير متصل — البيانات دلوقتي بتتحفظ جوه Claude بس، ومش هتظهر لو فتحتي الأداة من متصفح تاني أو جهاز تاني.
@@ -211,7 +214,7 @@
       </div>
     </div>
 
-    <details class="card" open>
+    <details class="card">
       <summary style="cursor:pointer;list-style:none;"><h2 style="display:inline;">📅 التقويم</h2></summary>
       <div style="margin-top:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -249,6 +252,7 @@
         </div>
       </div>
       <div id="shiftLoadStatus" style="font-size:12px;color:var(--muted);margin-bottom:4px;"></div>
+      <button id="manualSaveBtn" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--navy);font-size:13px;cursor:pointer;margin-top:4px;">💾 حفظ الآن</button>
       <button id="carryForwardBtn" style="width:100%;padding:9px;border-radius:8px;border:1px dashed var(--gold);background:#fdfaf3;color:#7a5f1a;font-size:13px;cursor:pointer;margin-top:4px;">➜ ترحيل الأعطال والانتظارات للوردية التالية</button>
     </div>
 
@@ -678,6 +682,8 @@ function refreshNoteCodeField(){
   codeFree.style.display = '';
 }
 document.getElementById('noteType').addEventListener('change', refreshNoteCodeField);
+document.getElementById('loaderCodesInput').addEventListener('input', refreshNoteCodeField);
+document.getElementById('excCodesInput').addEventListener('input', refreshNoteCodeField);
 refreshNoteCodeField();
 
 document.getElementById('noteFreeTextToggle').addEventListener('change', (e)=>{
@@ -721,11 +727,13 @@ let standbyExcavators = [];
 
 function renderStandbyList(listEl, arr, removeClass){
   if(arr.length===0){ listEl.innerHTML = '<div style="font-size:12px;color:var(--muted);">لا يوجد</div>'; return; }
-  listEl.innerHTML = arr.map((s, idx) => `
-    <div style="display:flex;justify-content:space-between;align-items:center;background:#241a2e;border-radius:8px;padding:8px 10px;margin-bottom:6px;">
-      <span style="color:#e8d98a;font-size:12.5px;font-weight:600;">كود ${s.code}${s.note ? ' — '+s.note : ''}</span>
-      <button data-idx="${idx}" class="${removeClass}" style="padding:4px 9px;border:none;border-radius:6px;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:11.5px;">حذف</button>
-    </div>`).join('');
+  const sorted = arr.map((s, idx) => ({...s, idx})).sort((a,b) => (parseFloat(a.code)||0) - (parseFloat(b.code)||0));
+  listEl.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+  listEl.innerHTML = sorted.map(s => `
+    <span style="display:inline-flex;align-items:center;gap:6px;background:#241a2e;border-radius:16px;padding:5px 6px 5px 12px;">
+      <span style="color:#e8d98a;font-size:12.5px;font-weight:600;">${s.code}${s.note ? ' ('+s.note+')' : ''}</span>
+      <button data-idx="${s.idx}" class="${removeClass}" style="width:20px;height:20px;line-height:1;border:none;border-radius:50%;background:#fdeceb;color:#c0392b;cursor:pointer;font-size:12px;padding:0;">×</button>
+    </span>`).join('');
 }
 function renderStandbyLists(){
   renderStandbyList(document.getElementById('standbyLoaderList'), standbyLoaders, 'removeStandbyLoaderBtn');
@@ -741,6 +749,7 @@ document.getElementById('addStandbyLoaderBtn').addEventListener('click', ()=>{
   const code = document.getElementById('standbyLoaderCode').value.trim();
   const note = document.getElementById('standbyLoaderNote').value.trim();
   if(!code) return;
+  if(standbyLoaders.some(s=>s.code===code)){ alert(`لودر ${code} موجود بالفعل في قائمة الانتظار.`); return; }
   standbyLoaders.push({code, note});
   document.getElementById('standbyLoaderCode').value=''; document.getElementById('standbyLoaderNote').value='';
   renderStandbyLists(); saveShiftState(); if(parsedRows.length) runEquipmentCheck();
@@ -749,6 +758,7 @@ document.getElementById('addStandbyExcBtn').addEventListener('click', ()=>{
   const code = document.getElementById('standbyExcCode').value.trim();
   const note = document.getElementById('standbyExcNote').value.trim();
   if(!code) return;
+  if(standbyExcavators.some(s=>s.code===code)){ alert(`حفار ${code} موجود بالفعل في قائمة الانتظار.`); return; }
   standbyExcavators.push({code, note});
   document.getElementById('standbyExcCode').value=''; document.getElementById('standbyExcNote').value='';
   renderStandbyLists(); saveShiftState(); if(parsedRows.length) runEquipmentCheck();
@@ -763,10 +773,27 @@ const memoryStore = {}; // last-resort fallback so the tool never crashes
 
 function setFirebaseStatus(connected, msg){
   const el = document.getElementById('firebaseStatus');
-  if(!el) return;
-  el.style.background = connected ? '#eaf7ef' : '#fdeceb';
-  el.style.color = connected ? '#1e8e5a' : '#c0392b';
-  el.textContent = msg;
+  if(el){
+    el.style.background = connected ? '#eaf7ef' : '#fdeceb';
+    el.style.color = connected ? '#1e8e5a' : '#c0392b';
+    el.textContent = msg;
+  }
+  const badge = document.getElementById('syncBadge');
+  if(badge){
+    badge.style.background = connected ? '#eaf7ef' : '#fdeceb';
+    badge.style.color = connected ? '#1e8e5a' : '#c0392b';
+    badge.textContent = connected ? '● متصل' : '● غير متصل';
+  }
+}
+
+let lastSavedAt = null;
+function markSaved(){
+  lastSavedAt = new Date();
+  const badge = document.getElementById('syncBadge');
+  if(badge && firebaseDB){
+    const t = lastSavedAt.toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'});
+    badge.textContent = `✓ اتحفظ ${t}`;
+  }
 }
 
 function initFirebase(config){
@@ -998,8 +1025,17 @@ async function saveShiftState(){
       manualNotes, standbyLoaders, standbyExcavators
     };
     await storageSet(currentShiftKey(), JSON.stringify(state));
+    markSaved();
   }catch(e){ /* storage optional */ }
 }
+document.getElementById('manualSaveBtn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('manualSaveBtn');
+  const original = btn.textContent;
+  btn.textContent = '...جاري الحفظ';
+  await saveShiftState();
+  btn.textContent = firebaseDB ? '✓ اتحفظ على السحابة' : '✓ اتحفظ (محليًا فقط — وصّلي Firebase للحفظ الدائم)';
+  setTimeout(()=>{ btn.textContent = original; }, 2500);
+});
 async function loadShiftState(){
   const statusEl = document.getElementById('shiftLoadStatus');
   try{
@@ -1176,8 +1212,14 @@ document.getElementById('carryForwardBtn').addEventListener('click', async ()=>{
   // only carry defects still open (ما زال عطل) and all current standby entries
   const stillOpenDefects = manualNotes.filter(n=>n.status==='عطل');
   nextState.manualNotes = [...(nextState.manualNotes||[]), ...stillOpenDefects];
-  nextState.standbyLoaders = [...(nextState.standbyLoaders||[]), ...standbyLoaders];
-  nextState.standbyExcavators = [...(nextState.standbyExcavators||[]), ...standbyExcavators];
+  function mergeStandbyDedup(existing, incoming){
+    const codes = new Set((existing||[]).map(s=>s.code));
+    const merged = [...(existing||[])];
+    incoming.forEach(s=>{ if(!codes.has(s.code)){ merged.push(s); codes.add(s.code); } });
+    return merged;
+  }
+  nextState.standbyLoaders = mergeStandbyDedup(nextState.standbyLoaders, standbyLoaders);
+  nextState.standbyExcavators = mergeStandbyDedup(nextState.standbyExcavators, standbyExcavators);
 
   try{
     await storageSet(nextKey, JSON.stringify(nextState));
@@ -1403,6 +1445,7 @@ document.getElementById('checkBtn').addEventListener('click', ()=>{
       if(s.excTotal) document.getElementById('excTotalInput').value = s.excTotal;
       if(s.loaderCodesRaw) document.getElementById('loaderCodesInput').value = s.loaderCodesRaw;
       if(s.excCodesRaw) document.getElementById('excCodesInput').value = s.excCodesRaw;
+      refreshNoteCodeField();
     }
   }catch(e){ /* no saved settings yet */ }
 })();
