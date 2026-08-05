@@ -978,16 +978,38 @@ async function storageSet(key, value){
   catch(e){ memoryStore[key] = value; return { key, value }; }
 }
 
-// Load a saved Firebase config from localStorage (works once this file is opened
-// directly in a normal browser, outside Claude — that's the whole point here).
+// Default Firebase config baked in — this is safe to embed (Firebase configs are not
+// secrets; access control is enforced by the Firestore security rules, not by hiding
+// this). This means anyone opening the hosted link connects automatically; only actual
+// editing still requires logging in and being on the Admins list.
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBKnmzZfjkFBWiv9pDrd7RiXR0OXm6UlKM",
+  authDomain: "skywork-b0981.firebaseapp.com",
+  projectId: "skywork-b0981",
+  storageBucket: "skywork-b0981.firebasestorage.app",
+  messagingSenderId: "209560505968",
+  appId: "1:209560505968:web:d75986ff4814987b5a6eb5",
+  measurementId: "G-SLFMXZ2SGS"
+};
+
+// App-ready guard: prevents any auto-save from firing (and overwriting good cloud data
+// with blanks) before all the initial async loads have actually finished.
+let appReady = false;
+
+// Load a saved Firebase config from localStorage if present, else fall back to the
+// baked-in default so the tool connects automatically on any device.
 (function tryLoadSavedFirebaseConfig(){
   try{
     const saved = localStorage.getItem('equipToolFirebaseConfig');
     if(saved){
       document.getElementById('firebaseConfigInput').value = saved;
       initFirebase(JSON.parse(saved));
+      return;
     }
-  }catch(e){ /* localStorage unavailable (e.g. inside Claude's sandboxed preview) — that's fine */ }
+  }catch(e){ /* localStorage unavailable (e.g. inside Claude's sandboxed preview) */ }
+  // No saved override — auto-connect with the built-in project config
+  document.getElementById('firebaseConfigInput').value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+  initFirebase(DEFAULT_FIREBASE_CONFIG);
 })();
 
 document.getElementById('saveFirebaseBtn').addEventListener('click', ()=>{
@@ -1019,6 +1041,7 @@ function currentShiftKey(){
   return getShiftKey(dateStr, shiftStr);
 }
 async function saveShiftState(){
+  if(!appReady) return;
   try{
     const state = {
       messageText: document.getElementById('msgInput').value,
@@ -1049,10 +1072,37 @@ async function loadShiftState(){
       statusEl.textContent = '✓ تم تحميل بيانات محفوظة لهذه الوردية';
       statusEl.style.color = '#1e8e5a';
     } else {
+      // fresh/empty shift — auto-carry the still-open defects and all standby entries
+      // from the previous shift, so you don't lose track of them (per your request).
       document.getElementById('msgInput').value = '';
       manualNotes = []; standbyLoaders = []; standbyExcavators = [];
-      statusEl.textContent = 'وردية جديدة — لا توجد بيانات محفوظة بعد';
-      statusEl.style.color = 'var(--muted)';
+      const dateStr = document.getElementById('dateInput').value || new Date().toISOString().slice(0,10);
+      const shiftStr = document.getElementById('shiftInput').value || 'المسائية';
+      const prev = prevShiftOf(dateStr, shiftStr);
+      try{
+        const prevRes = await storageGet(getShiftKey(prev.date, prev.shift));
+        if(prevRes && prevRes.value){
+          const prevState = JSON.parse(prevRes.value);
+          const carriedDefects = (prevState.manualNotes||[]).filter(n=>n.status==='عطل');
+          manualNotes = carriedDefects;
+          standbyLoaders = prevState.standbyLoaders || [];
+          standbyExcavators = prevState.standbyExcavators || [];
+          const carriedCount = carriedDefects.length + standbyLoaders.length + standbyExcavators.length;
+          statusEl.textContent = carriedCount
+            ? `وردية جديدة — اترحّل تلقائيًا ${carriedCount} حالة (أعطال/انتظار) من وردية ${prev.shift} (${prev.date})`
+            : 'وردية جديدة — لا توجد بيانات محفوظة بعد';
+          statusEl.style.color = carriedCount ? '#8a6d1a' : 'var(--muted)';
+        } else {
+          statusEl.textContent = 'وردية جديدة — لا توجد بيانات محفوظة بعد';
+          statusEl.style.color = 'var(--muted)';
+        }
+      }catch(e){
+        statusEl.textContent = 'وردية جديدة — لا توجد بيانات محفوظة بعد';
+        statusEl.style.color = 'var(--muted)';
+      }
+      if(manualNotes.length || standbyLoaders.length || standbyExcavators.length){
+        await saveShiftState(); // persist the auto-carried state so it's not lost if you navigate away
+      }
     }
   }catch(e){
     statusEl.textContent = '';
@@ -1408,14 +1458,17 @@ async function runEquipmentCheck(){
   panel.style.display = 'block';
 
   // persist settings for next time
-  try{
-    await storageSet('equip-check-settings', JSON.stringify({loaderTotal, excTotal, loaderCodesRaw, excCodesRaw}));
-  }catch(e){ /* storage optional */ }
+  if(appReady){
+    try{
+      await storageSet('equip-check-settings', JSON.stringify({loaderTotal, excTotal, loaderCodesRaw, excCodesRaw}));
+    }catch(e){ /* storage optional */ }
+  }
 }
 
 // Auto-save the master equipment lists whenever edited (not just when "فحص الآن" is clicked)
 ['loaderTotalInput','excTotalInput','loaderCodesInput','excCodesInput'].forEach(id=>{
   document.getElementById(id).addEventListener('blur', async ()=>{
+    if(!appReady) return;
     try{
       await storageSet('equip-check-settings', JSON.stringify({
         loaderTotal: parseInt(document.getElementById('loaderTotalInput').value) || 0,
@@ -1436,7 +1489,7 @@ document.getElementById('checkBtn').addEventListener('click', ()=>{
 });
 
 // Load saved checker settings on startup
-(async ()=>{
+async function loadEquipCheckSettings(){
   try{
     const res = await storageGet('equip-check-settings');
     if(res && res.value){
@@ -1448,7 +1501,7 @@ document.getElementById('checkBtn').addEventListener('click', ()=>{
       refreshNoteCodeField();
     }
   }catch(e){ /* no saved settings yet */ }
-})();
+}
 
 // ---------- Berth/vessel validation ----------
 function checkBerths(rows, berthMap){
@@ -1508,6 +1561,7 @@ document.getElementById('addBerthBtn').addEventListener('click', ()=>{
 });
 
 async function saveLocationCheckSettings(){
+  if(!appReady) return;
   try{
     await storageSet('location-check-settings', JSON.stringify({ berthList }));
   }catch(e){ /* storage optional */ }
@@ -1543,7 +1597,7 @@ async function runLocationCheck(){
 document.getElementById('checkLocationsBtn').addEventListener('click', runLocationCheck);
 
 // Load saved berth settings
-(async ()=>{
+async function loadBerthSettings(){
   try{
     const res = await storageGet('location-check-settings');
     if(res && res.value){
@@ -1552,7 +1606,7 @@ document.getElementById('checkLocationsBtn').addEventListener('click', runLocati
     }
   }catch(e){ /* no saved settings yet */ }
   renderBerthList();
-})();
+}
 
 
 const COLOR = {
@@ -1938,10 +1992,15 @@ function reconcileEquipment(type, masterCodes, expectedTotal, workingRows, stand
 }
 
 
-// Now that all state (manualNotes, standbyLoaders, standbyExcavators) is declared, load saved shift data
-loadShiftState();
-renderCalendar();
-applyPermissions(); // default: no Firebase configured yet → full edit mode (same as before)
+// Now that all state (manualNotes, standbyLoaders, standbyExcavators) is declared,
+// load everything in the right order so nothing gets overwritten with blanks.
+(async ()=>{
+  await Promise.all([loadEquipCheckSettings(), loadBerthSettings()]);
+  appReady = true;
+  await loadShiftState();
+  renderCalendar();
+  applyPermissions();
+})();
 
 </script>
 </body>
